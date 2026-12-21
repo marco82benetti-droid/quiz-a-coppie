@@ -32,8 +32,9 @@ button:focus-visible,input:focus-visible{outline:4px solid #4FA3FF;outline-offse
 .num{font-size:64px;font-weight:900;line-height:1.1}
 #err{position:fixed;left:18px;right:18px;bottom:24px;background:#fff;color:#A3101F;font-weight:700;padding:14px;border-radius:12px;display:none;text-align:center}
 .via{display:flex;align-items:center;justify-content:space-between;padding:4px 0}.via button{width:auto;margin:0;padding:8px 14px;font-size:15px}
+#cima{align-items:center}#cima span{flex:1}#esci{width:auto;margin:0 0 0 14px;padding:8px 14px;font-size:16px;background:#17130A;color:#fff;border-radius:10px;flex:none}
 </style></head><body>
-<div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
+<div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="esci(this)">Esci</button></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
 <div id="err" role="alert"></div>
 <script>
 var S=null,chiave='',tok='',fineT=0,terminaOk=false,perse=0,modo='',cod='';
@@ -52,6 +53,11 @@ function manda(d,ok){d.c=cod;var x=new XMLHttpRequest();x.open('POST','/api/azio
 function vibra(m){try{if(navigator.vibrate)navigator.vibrate(m)}catch(z){}}
 function mezzo(t,p,x){return '<div class="mezzo"><h1>'+t+'</h1><p>'+(p||'')+'</p></div>'+(x||'')}
 
+var esciOk=false;
+function esci(b){if(!esciOk){esciOk=true;b.textContent='Sicuro?';setTimeout(function(){esciOk=false;b.textContent='Esci'},3000);return}
+ esciOk=false;b.textContent='Esci';manda({a:'esci'},dimentica)}
+function dimentica(){salva('');cod='';try{localStorage.removeItem('quiz_codice');history.replaceState(null,'','/')}catch(z){}aggiorna()}
+if(demo)$('esci').style.display='none';
 function entra(id){var n=$('nome').value;manda({a:'entra',nome:n,coppia:id||null,nome_coppia:id?'':$('nc').value},function(r){salva(r.token)})}
 function elencoCoppie(){var h='',lib=S.coppie.filter(function(c){return c.membri.length<2});
  if(lib.length)h+='<h2>Unisciti a chi ti aspetta</h2>';
@@ -80,7 +86,7 @@ function disegna(){
   if(cercato){cercato=false;errore('Nessuna partita con questo codice')}return}
  cercato=false;
  if(S.fuori){
-  if(modo!=='entra'){modo='entra';$('v').innerHTML='<h1>Quiz a coppie</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><div id="lista"></div><h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>'}
+  if(modo!=='entra'){modo='entra';$('v').innerHTML='<h1>Quiz a coppie</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><div id="lista"></div><h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button><button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>'}
   $('lista').innerHTML=elencoCoppie();return}
  modo='';
  if(S.fase==='lobby'){

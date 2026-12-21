@@ -53,8 +53,19 @@ h1,h2,.grande{font-family:"Segoe UI Black","Arial Black",Roboto,"Helvetica Neue"
 .pod .riga{font-size:4.6vh}.pod .riga.primo{font-size:8vh;padding:1.6vh 2vw;margin:0 0 1.5vh}
 .pod .q{flex:1;width:auto}.premi{display:flex;margin-top:3vh}.premi p{margin-right:5vw;font-size:3vh}.premi b{display:block;font-size:4vh}
 #off{display:none;position:absolute;top:0;left:0;right:0;background:#17130A;color:#fff;text-align:center;padding:1vh;font-size:3vh;z-index:9}
+#menu{position:absolute;top:.8vh;right:5vw;z-index:5;font:700 2.3vh "Segoe UI",Roboto,Arial,sans-serif;padding:.7vh 1.6vw;border:0;border-radius:1vh;background:#17130A;color:#fff;cursor:pointer}
+button:focus{outline:.5vh solid #4FA3FF;outline-offset:.3vh}
+#velo{display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:#17130A;color:#fff;z-index:8;padding:9vh 12vw}
+#velo h1{font-size:7vh;margin-bottom:4vh}
+#velo button{display:block;width:100%;text-align:left;font:800 4vh "Segoe UI",Roboto,Arial,sans-serif;padding:2.4vh 2.5vw;margin-bottom:2.2vh;border:0;border-radius:1.4vh;background:#fff;color:#17130A;cursor:pointer}
+#velo small{display:block;font-weight:500;font-size:2.7vh;margin-top:.6vh}
 </style></head><body class="lobby">
 <div id="off">Collegamento perso: controllo la connessione…</div>
+<button id="menu" onclick="apriMenu()">Menu</button>
+<div id="velo" role="dialog" aria-label="Menu"><h1>Menu</h1>
+<button onclick="chiudiMenu()">Continua<small>Torna al gioco</small></button>
+<button onclick="comando('tv_sala')">Ricomincia<small>Stessi giocatori, punti azzerati: si torna alla sala d’attesa</small></button>
+<button onclick="comando('tv_chiudi')">Chiudi la partita<small>Tutti i telefoni escono e compare un codice nuovo</small></button></div>
 <div id="scena"></div><div id="barra"><i id="b"></i></div><div id="piede"></div>
 <script>
 // Scritto in JavaScript "vecchio stile" apposta: i browser delle smart TV sono spesso datati.
@@ -62,7 +73,7 @@ var NOMI={prenota:'Prenota!',verofalso:'Vero o falso',stima:'Stima'};
 var REGOLE={prenota:'Il primo che preme il pulsante risponde per la coppia. Se sbaglia: −50 e tocca agli altri.',
  verofalso:'Rispondete tutti e due. Più siete veloci, più punti. Bonus se indovinate entrambi.',
  stima:'Scrivete un numero a testa: vale la media della coppia. Vince chi si avvicina di più.'};
-var S=null,chiave='',piede='',ind={},cod='',fineT=0,fasePrima='',bloccPrima=0,audio=null;
+var S=null,chiave='',piede='',ind={},cod='',chiaveTv='',fineT=0,fasePrima='',bloccPrima=0,audio=null;
 function $(i){return document.getElementById(i)}
 function e(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function get(u,ok,ko){var x=new XMLHttpRequest();x.open('GET',u);x.timeout=12000;
@@ -140,14 +151,25 @@ setInterval(function(){if(!S||!S.durata)return;var r=Math.max(0,fineT-Date.now()
 function sveglia(){try{if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(z){}
  var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
  if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement)try{var p=f.call(d);if(p&&p.catch)p.catch(function(){})}catch(z){}}
-document.addEventListener('click',function(v){if(v.target.tagName!=='BUTTON')sveglia()});
-document.addEventListener('keydown',function(v){if(v.keyCode===13||v.keyCode===32)sveglia()});
+document.addEventListener('click',function(v){if(!v.target.closest||!v.target.closest('button'))sveglia()});
+function apriMenu(){$('velo').style.display='block';$('velo').getElementsByTagName('button')[0].focus()}
+function chiudiMenu(){$('velo').style.display='none';$('menu').blur()}
+function comando(a){var x=new XMLHttpRequest();x.open('POST','/api/azione');x.setRequestHeader('Content-Type','application/json');
+ x.onload=chiudiMenu;x.send(JSON.stringify({a:a,c:cod,chiave:chiaveTv}))}
+// frecce del telecomando: aprono e scorrono il menu
+document.addEventListener('keydown',function(v){if(fisso)return;var k=v.keyCode,ap=$('velo').style.display==='block';
+ if(k===27&&ap)return chiudiMenu();
+ if(k<37||k>40)return;v.preventDefault();
+ if(!ap)return $('menu').focus();
+ var b=$('velo').getElementsByTagName('button'),i=0;while(i<b.length&&b[i]!==document.activeElement)i++;
+ b[(i+(k===39||k===40?1:b.length-1))%b.length].focus()});
+document.addEventListener('keydown',function(v){if(v.target.tagName==='BUTTON')return;if(v.keyCode===13||v.keyCode===32)sveglia()});
 // il codice resta memorizzato: se la TV ricarica la pagina, la partita continua
-function apri(){get('/api/indirizzi?c='+cod,function(d){if(d.senza_partita)return crea();ind=d;if(!fisso)try{localStorage.setItem('quiz_tv',cod)}catch(z){}giro()},function(){setTimeout(apri,2000)})}
+function apri(){get('/api/indirizzi?c='+cod,function(d){if(d.senza_partita)return crea();ind=d;if(!fisso)try{localStorage.setItem('quiz_tv',cod);localStorage.setItem('quiz_tv_chiave',chiaveTv)}catch(z){}giro()},function(){setTimeout(apri,2000)})}
 function crea(){if(fisso){document.body.className='lobby';$('scena').innerHTML='<h1>Demo finita</h1>';return}var x=new XMLHttpRequest();x.open('POST','/api/azione');x.setRequestHeader('Content-Type','application/json');
  function ko(){setTimeout(crea,3000)}x.onerror=ko;
- x.onload=function(){var d={};try{d=JSON.parse(x.responseText)}catch(z){}if(!d.codice)return ko();cod=d.codice;apri()};x.send('{"a":"crea"}')}
+ x.onload=function(){var d={};try{d=JSON.parse(x.responseText)}catch(z){}if(!d.codice)return ko();cod=d.codice;chiaveTv=d.chiave;S=null;apri()};x.send('{"a":"crea"}')}
 var fisso=/[?&]c=([A-Z]{4})/.exec(location.search);   // usato dalla pagina demo
-if(fisso)cod=fisso[1];else try{cod=localStorage.getItem('quiz_tv')||''}catch(z){}
+if(fisso){cod=fisso[1];$('menu').style.display='none'}else try{cod=localStorage.getItem('quiz_tv')||'';chiaveTv=localStorage.getItem('quiz_tv_chiave')||''}catch(z){}
 if(cod)apri();else crea();
 </script></body></html>

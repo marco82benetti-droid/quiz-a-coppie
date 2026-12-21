@@ -140,6 +140,7 @@ class Gioco:
         self.lock = threading.RLock()
         self.cambio = threading.Condition(self.lock)
         self.vista = time.monotonic()
+        self.chiave_tv, self.chiusa = secrets.token_urlsafe(16), False
         self.domande = domande
         self.usate = {t: set() for t in TIPI}
         self.giocatori = {}          # token -> dict
@@ -264,10 +265,14 @@ class Gioco:
 
     def togli(self, tok):
         self.giocatori.pop(tok, None)
-        if self.fase in ("lobby", "finale"):
-            self.pulisci()
         if self.capo == tok:
             self.capo = next(iter(self.giocatori), None)
+        if not self.giocatori:                # usciti tutti: si torna alla sala d'attesa
+            self.lobby()
+        if self.fase == "lobby":
+            self.pulisci()
+        elif self.fase == "prenotato" and self.q["chi"] == tok:
+            self.sbagliata()                  # se ne va chi doveva rispondere: nessuna penalita'
 
     # -- partita
     def inizia(self):
@@ -446,6 +451,15 @@ class Gioco:
         a = d.get("a")
         if a == "entra":
             return self.entra(d)
+        if a == "tv_sala":
+            if d.get("chiave") != self.chiave_tv:
+                raise Errore("Comando non consentito")
+            self.pausa = False
+            self.lobby()
+            self.pulisci()
+            for c in self.coppie.values():
+                c.update(punti=0, delta=0)
+            return {}
         if tok not in self.giocatori:
             raise Errore("Rientra nel gioco")
         if a == "prenota":
@@ -453,8 +467,7 @@ class Gioco:
         elif a == "rispondi":
             self.rispondi(tok, d.get("v"))
         elif a == "esci":
-            if self.fase in ("lobby", "finale"):
-                self.togli(tok)
+            self.togli(tok)
         elif tok != self.capo:
             raise Errore("Solo chi guida la partita può farlo")
         elif a == "config" and self.fase in ("lobby", "finale"):
@@ -587,11 +600,22 @@ class Stanze:
                 if c not in self.tutte:
                     break
             g = Gioco(self.domande)
-            r = {"codice": c}
+            r = {"codice": c, "chiave": g.chiave_tv}
             if demo:
                 r["token"] = g.prepara_demo()
             self.tutte[c] = g
             return r
+
+    def chiudi(self, codice, chiave):
+        g = self.trova(codice)
+        if not g or chiave != g.chiave_tv:
+            raise Errore("Comando non consentito")
+        with self.lock:
+            self.tutte.pop(str(codice).strip().upper(), None)
+        with g.lock:
+            g.chiusa = True
+            g.cambio.notify_all()
+        return {}
 
     def trova(self, codice):
         with self.lock:
@@ -653,6 +677,8 @@ class Web(BaseHTTPRequestHandler):
         limite = time.monotonic() + ATTESA
         with g.lock:
             while True:
+                if g.chiusa:
+                    return {"senza_partita": True}
                 s = vista()
                 h = hashlib.md5(json.dumps({k: v for k, v in s.items() if k != "resta"}).encode()).hexdigest()[:10]
                 manca = limite - time.monotonic()
@@ -701,6 +727,8 @@ class Web(BaseHTTPRequestHandler):
             if not isinstance(d, dict): raise ValueError
             if d.get("a") == "crea":
                 return self.manda(self.stanze.crea(d.get("demo") is True))
+            if d.get("a") == "tv_chiudi":
+                return self.manda(self.stanze.chiudi(d.get("c"), d.get("chiave")))
             g = self.stanze.trova(d.get("c"))
             if not g:
                 raise Errore("Questa partita non c'è più")
