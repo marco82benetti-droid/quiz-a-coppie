@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz a coppie</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;background:#FFC629;font-size:2.6vh;transition:background .35s}
+body.prenota{background:#C8202F}body.verofalso{background:#1B4FD8}body.stima{background:#0A6E45}
+body.lobby,body.finale{color:#17130A}
+#scena{position:absolute;top:0;left:0;right:0;bottom:21vh;padding:5vh 5vw 3vh;display:flex;flex-direction:column}
+body.lobby #scena,body.finale #scena{bottom:0}
+body.lobby #piede,body.lobby #barra,body.finale #piede,body.finale #barra{display:none}
+h1,h2,.grande{font-family:"Segoe UI Black","Arial Black",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:900;line-height:1.08;letter-spacing:-.02em}
+.testa{display:flex;justify-content:space-between;font-weight:700;font-size:3.2vh}
+.testa b{background:#fff;color:#17130A;padding:.2em .6em;border-radius:.3em;margin-left:1em}
+.centro{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.domanda{font-size:8vh;max-width:88vw}.domanda.lunga{font-size:6.2vh}
+.piccola{font-size:4.2vh;font-weight:600;line-height:1.25;opacity:.92}
+.risposta{font-size:12vh;margin:2vh 0}.risposta.lunga{font-size:8vh}
+.nota{font-size:3.6vh;line-height:1.35;max-width:80vw}
+.opz{display:flex;flex-wrap:wrap;margin-top:4vh}
+.opz div{width:48%;margin:0 2% 1.6vh 0;background:#fff;color:#17130A;border-radius:1.4vh;padding:1.8vh 2vw;font-size:4.2vh;font-weight:700}
+.avviso{display:inline-block;align-self:flex-start;background:#17130A;padding:1vh 2vw;border-radius:1.4vh;font-size:5vh;font-weight:800;margin-bottom:3vh}
+#barra{position:absolute;left:0;right:0;bottom:21vh;height:1.6vh;background:rgba(0,0,0,.3)}
+#barra i{display:block;height:100%;background:#fff;width:100%;transform-origin:0 0}
+#piede{position:absolute;left:0;right:0;bottom:0;height:21vh;background:#17130A;display:flex;padding:2vh 4vw 3vh}
+.cp{flex:1;min-width:0;padding:0 .8vw;display:flex;flex-direction:column;justify-content:center;color:#fff}
+.cp.no{opacity:.4}
+.cp .n{font-size:2.9vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.8vh}
+.cp .p{font-size:4.6vh;font-weight:900;line-height:1.1;white-space:nowrap}
+.cp .p span{font-size:3.2vh;margin-left:.5em}
+/* il segno del gioco: due cerchi uniti, uno per persona */
+.duo{display:flex;align-items:center}
+.duo i{font-style:normal;width:5.4vh;height:5.4vh;border-radius:50%;border:.6vh solid;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2.5vh;flex:none}
+.duo u{width:1.6vh;height:.6vh;flex:none}
+.duo i.via{opacity:.35}.duo i.vuoto{border-style:dashed}
+.sala{display:flex;flex:1;min-height:0}
+.sala .sx{width:42vh;margin-right:5vw;flex:none}
+.sala svg{width:42vh;height:42vh;display:block;border-radius:2vh}
+.ind{font-size:3.4vh;font-weight:800;margin-top:2vh;white-space:nowrap}
+.sala button{font:inherit;font-size:2.4vh;margin-top:1.5vh;background:none;border:.3vh solid #17130A;border-radius:1vh;padding:.8vh 1.4vh;cursor:pointer;color:inherit}
+.sala .dx{flex:1;min-width:0}
+.lista{display:flex;flex-wrap:wrap;margin-top:3vh}
+.lista .cx{width:48%;margin:0 2% 2vh 0;background:#17130A;color:#fff;border-radius:1.6vh;padding:1.6vh 1.4vw;display:flex;align-items:center}
+.cx div.t{margin-left:1.2vw;min-width:0;flex:1}
+.cx b{display:block;font-size:3.2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx span{font-size:2.5vh;opacity:.85}
+.riga{display:flex;align-items:center;font-size:3.8vh;padding:.7vh 0;font-weight:600}
+.riga em{font-style:normal;opacity:.85;font-size:2.8vh;margin-left:1.5vw}
+.riga .duo{margin-right:1.4vw;color:#fff}.riga .q{width:26vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.riga.primo{background:#fff;color:#17130A;border-radius:1.4vh;padding-left:1vw;margin-left:-1vw}
+.pallino{width:3vh;height:3vh;border-radius:50%;margin-right:1.2vw;flex:none;border:.3vh solid #17130A}
+.pod .riga{font-size:4.6vh}.pod .riga.primo{font-size:8vh;padding:1.6vh 2vw;margin:0 0 1.5vh}
+.pod .q{flex:1;width:auto}.premi{display:flex;margin-top:3vh}.premi p{margin-right:5vw;font-size:3vh}.premi b{display:block;font-size:4vh}
+#off{display:none;position:absolute;top:0;left:0;right:0;background:#17130A;color:#fff;text-align:center;padding:1vh;font-size:3vh;z-index:9}
+</style></head><body class="lobby">
+<div id="off">Collegamento perso: controllo la connessione…</div>
+<div id="scena"></div><div id="barra"><i id="b"></i></div><div id="piede"></div>
+<script>
+// Scritto in JavaScript "vecchio stile" apposta: i browser delle smart TV sono spesso datati.
+var NOMI={prenota:'Prenota!',verofalso:'Vero o falso',stima:'Stima'};
+var REGOLE={prenota:'Il primo che preme il pulsante risponde per la coppia. Se sbaglia: −50 e tocca agli altri.',
+ verofalso:'Rispondete tutti e due. Più siete veloci, più punti. Bonus se indovinate entrambi.',
+ stima:'Scrivete un numero a testa: vale la media della coppia. Vince chi si avvicina di più.'};
+var S=null,chiave='',piede='',ind={},cod='',fineT=0,fasePrima='',bloccPrima=0,audio=null;
+function $(i){return document.getElementById(i)}
+function e(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function get(u,ok,ko){var x=new XMLHttpRequest();x.open('GET',u);x.timeout=12000;
+ x.onload=function(){var d;try{d=JSON.parse(x.responseText)}catch(z){return ko()}ok(d)};x.onerror=x.ontimeout=ko;x.send()}
+function duo(c){var h='<div class="duo" style="color:'+c.colore+'">',i,m;
+ for(i=0;i<2;i++){m=c.membri[i];if(i)h+='<u style="background:'+c.colore+'"></u>';
+  if(!m)h+='<i class="vuoto"></i>';
+  else h+='<i class="'+(m.online?'':'via')+'" style="border-color:'+c.colore+(m.fatto?';background:'+c.colore+';color:#17130A':'')+'">'+e(m.nome.charAt(0).toUpperCase())+'</i>'}
+ return h+'</div>'}
+function coppia(id){for(var i=0;i<S.coppie.length;i++)if(S.coppie[i].id===id)return S.coppie[i];return{nome:'',colore:'#fff',membri:[]}}
+function testa(){return '<div class="testa"><span>'+NOMI[S.tipo]+'</span><span>'+S.num+' di '+S.tot+(S.doppia?'<b>Punti doppi</b>':'')+'</span></div>'}
+function cls(t,n){return t.length>n?' lunga':''}
+function disegna(){
+ var h='',i,c;
+ if(S.fase==='lobby'){
+  var a=ind;
+  h='<h1 style="font-size:9vh;margin-bottom:4vh">Quiz a coppie</h1><div class="sala"><div class="sx">'+a.qr+'<div class="ind" style="font-size:10vh;line-height:1;letter-spacing:.1em">'+e(a.codice)+'</div>'+
+   '</div><div class="dx">'+
+   '<p class="piccola">Inquadra il QR col telefono, oppure apri <b>'+e(a.url)+'</b> e scrivi il codice. '+(S.capo?e(S.capo)+' fa partire il gioco.':'Il primo che entra guida la partita.')+'</p><div class="lista">';
+  for(i=0;i<S.coppie.length;i++){c=S.coppie[i];
+   h+='<div class="cx">'+duo(c)+'<div class="t"><b>'+e(c.nome)+'</b><span>'+c.membri.map(function(m){return e(m.nome)}).join(' e ')+(c.membri.length<2?' cerca compagno':'')+'</span></div></div>'}
+  h+='</div></div></div><p style="font-size:2.4vh">Clicca o premi OK sullo schermo per audio e schermo intero</p>';
+ }else if(S.fase==='finale'){
+  var o=S.coppie.slice().sort(function(x,y){return y.punti-x.punti});
+  h='<h1 style="font-size:7vh;margin-bottom:3vh">'+(o.length>1&&o[0].punti===o[1].punti?'Parità in testa!':'Vince: '+e(o[0]?o[0].nome:''))+'</h1><div class="pod centro" style="justify-content:flex-start">';
+  for(i=0;i<o.length;i++)h+='<div class="riga'+(o[i].punti===o[0].punti&&i<2?' primo':'')+'"><span class="pallino" style="background:'+o[i].colore+'"></span><span class="q">'+e(o[i].nome)+'</span><b>'+o[i].punti+'</b></div>';
+  h+='</div><div class="premi">';
+  for(i=0;i<S.premi.length;i++)h+='<p>'+e(S.premi[i][0])+'<b>'+e(S.premi[i][1])+'</b></p>';
+  h+='</div>';
+ }else if(S.fase==='intro'){
+  h=testa()+'<div class="centro"><h1 style="font-size:17vh">'+NOMI[S.tipo]+'</h1><p class="piccola" style="margin-top:3vh;max-width:75vw">'+REGOLE[S.tipo]+'</p></div>';
+ }else if(S.fase==='esito'){
+  h=testa()+'<div class="centro"><p class="piccola">'+e(S.domanda)+'</p><div class="grande risposta'+cls(S.risposta,20)+'"'+(S.righe.length>4?' style="font-size:7vh;margin:1vh 0"':'')+'>'+e(S.risposta)+'</div>';
+  if(S.vincitore)h+='<p class="piccola">L’ha presa '+e(S.vincitore)+'!</p>';
+  if(S.nota&&S.righe.length<6)h+='<p class="nota">'+e(S.nota)+'</p>';
+  if(S.righe.length){h+='<div style="margin-top:2vh">';for(i=0;i<S.righe.length;i++){var r=S.righe[i];c=coppia(r.cid);
+   h+='<div class="riga'+(r.primo?' primo':'')+'"'+(S.righe.length>4?' style="font-size:3vh;padding:.3vh 1vw"':'')+'><span class="pallino" style="background:'+c.colore+'"></span><span class="q">'+e(c.nome)+'</span><b>'+e(r.media)+'</b>'+(r.valori.length>1?'<em>media di '+e(r.valori[0])+' e '+e(r.valori[1])+'</em>':'')+'</div>'}h+='</div>'}
+  h+='</div>'+(S.pausa?'<p class="piccola">In pausa</p>':'');
+ }else{
+  h=testa()+'<div class="centro">';
+  if(S.chi)h+='<div class="avviso" style="color:'+coppia(S.chi.coppia).colore+'">Risponde '+e(S.chi.nome)+'</div>';
+  h+='<h2 class="domanda'+cls(S.domanda,70)+'">'+e(S.domanda)+'</h2>';
+  if(S.opzioni){h+='<div class="opz">';for(i=0;i<4;i++)h+='<div>'+e(S.opzioni[i])+'</div>';h+='</div>'}
+  h+='</div>';
+ }
+ $('scena').innerHTML=h;
+}
+function disegnaSe(){
+ var k={},x;for(x in S)if(x!=='resta'&&x!=='k'&&!(x==='coppie'&&S.fase!=='lobby'&&S.fase!=='finale'))k[x]=S[x];
+ k=JSON.stringify(k)+ind.codice;
+ if(k!==chiave){chiave=k;document.body.className=S.fase==='lobby'||S.fase==='finale'?S.fase:S.tipo;disegna()}
+ var h='',i,c;for(i=0;i<S.coppie.length;i++){c=S.coppie[i];
+  h+='<div class="cp'+(c.bloccata?' no':'')+'">'+duo(c)+'<div class="n">'+e(c.nome)+'</div><div class="p">'+c.punti+(c.delta?'<span style="color:'+(c.delta>0?'#3DDC84':'#FF8A80')+'">'+(c.delta>0?'+':'−')+Math.abs(c.delta)+'</span>':'')+'</div></div>'}
+ if(h!==piede){piede=h;$('piede').innerHTML=h}
+}
+function nota(f,t,d,tipo){if(!audio)return;var o=audio.createOscillator(),g=audio.createGain(),q=audio.currentTime+t;
+ o.type=tipo||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.18,q);g.gain.exponentialRampToValueAtTime(.001,q+d);o.connect(g);g.connect(audio.destination);o.start(q);o.stop(q+d)}
+function suoni(){
+ var b=S.coppie.filter(function(c){return c.bloccata}).length;
+ if(S.fase!==fasePrima){
+  if(S.fase==='intro'){nota(392,0,.15);nota(523,.13,.15);nota(659,.26,.3)}
+  if(S.fase==='prenotato'){nota(880,0,.12,'square');nota(880,.15,.25,'square')}
+  if(S.fase==='esito'){if(S.coppie.some(function(c){return c.delta>0})){nota(523,0,.15);nota(659,.12,.15);nota(784,.24,.4)}else nota(150,0,.6,'sawtooth')}
+  if(S.fase==='finale')[523,523,523,659,784,1046].forEach(function(f,i){nota(f,i*.16,.35)});
+ }
+ if(b>bloccPrima&&S.fase==='domanda')nota(150,0,.5,'sawtooth');
+ fasePrima=S.fase;bloccPrima=b;
+}
+var perse=0,ultimo=0;
+function giro(){get('/api/tv?c='+cod+'&k='+(S?S.k:''),function(d){if(d.senza_partita)return crea();perse=0;$('off').style.display='none';S=d;fineT=Date.now()+d.resta;suoni();disegnaSe();setTimeout(giro,20)},
+ function(){if(++perse>3)$('off').style.display='block';setTimeout(giro,700)})}
+setInterval(function(){if(!S||!S.durata)return;var r=Math.max(0,fineT-Date.now());if(S.pausa)r=0;
+ $('b').style.width=Math.min(100,r/S.durata/10)+'%';
+ var s=Math.ceil(r/1000);if((S.fase==='domanda'||S.fase==='prenotato')&&s<=5&&s>0&&s!==ultimo)nota(600,0,.06);ultimo=s},100);
+function sveglia(){try{if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(z){}
+ var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
+ if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement)try{var p=f.call(d);if(p&&p.catch)p.catch(function(){})}catch(z){}}
+document.addEventListener('click',function(v){if(v.target.tagName!=='BUTTON')sveglia()});
+document.addEventListener('keydown',function(v){if(v.keyCode===13||v.keyCode===32)sveglia()});
+// il codice resta memorizzato: se la TV ricarica la pagina, la partita continua
+function apri(){get('/api/indirizzi?c='+cod,function(d){if(d.senza_partita)return crea();ind=d;try{localStorage.setItem('quiz_tv',cod)}catch(z){}giro()},function(){setTimeout(apri,2000)})}
+function crea(){var x=new XMLHttpRequest();x.open('POST','/api/azione');x.setRequestHeader('Content-Type','application/json');
+ function ko(){setTimeout(crea,3000)}x.onerror=ko;
+ x.onload=function(){var d={};try{d=JSON.parse(x.responseText)}catch(z){}if(!d.codice)return ko();cod=d.codice;apri()};x.send('{"a":"crea"}')}
+try{cod=localStorage.getItem('quiz_tv')||''}catch(z){}
+if(cod)apri();else crea();
+</script></body></html>

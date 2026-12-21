@@ -1,0 +1,681 @@
+# -*- coding: utf-8 -*-
+"""QUIZ A COPPIE - versione online (Render o simili; solo Python 3.8+, nessuna libreria).
+Schermo (PC o smart TV):  https://<indirizzo>/tv   crea una partita con il suo codice
+Telefoni:                 https://<indirizzo>/     chiede il codice (il QR lo contiene gia')
+"""
+import hashlib, json, os, random, secrets, sys, threading, time
+from urllib.parse import parse_qs, urlsplit
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+PORTA = int(os.environ.get("PORT", 8090))   # Render assegna la porta da solo
+LETTERE = "ABCDEFGHJKLMNPQRSTUVWXYZ"          # senza I e O, facili da confondere
+MAX_STANZE = 40
+ATTESA = 4                                   # secondi: il server risponde subito se cambia qualcosa, se no dopo 4
+SCADENZA_STANZA = 3600                       # secondi senza TV ne' telefoni
+
+# ---- Regole modificabili ----
+SEC = {"intro": 3.0, "prenota": 20, "rispondi": 8, "verofalso": 12, "stima": 30, "esito": 10}
+PUNTI_PRENOTA, PENALITA = 100, 50
+PUNTI_STIMA = [150, 75, 40]
+BONUS_CENTRO = 50
+BONUS_INTESA = 50
+MAX_COPPIE = 8
+
+TIPI = ("prenota", "verofalso", "stima")
+LIVELLI = {"bambini": (1,), "famiglia": (1, 2), "adulti": (2, 3), "tutto": (1, 2, 3)}
+COLORI = ["#FF6B5E", "#4FA3FF", "#3DDC84", "#FFC629", "#C58BFF", "#FF8AD1", "#3FE0E0", "#FF9F45"]
+
+
+# ---------------------------------------------------------------- domande
+def carica_domande():
+    percorso = os.path.join(QUI, "domande.json")
+    with open(percorso, encoding="utf-8-sig") as f:
+        dati = json.load(f)
+    for tipo in TIPI:
+        for i, q in enumerate(dati.get(tipo, []), 1):
+            dove = "domande.json, sezione '%s', domanda n. %d" % (tipo, i)
+            if not q.get("domanda") or q.get("livello") not in (1, 2, 3):
+                raise ValueError(dove + ": servono 'domanda' e 'livello' (1, 2 o 3)")
+            g = q.get("giusta")
+            if tipo == "prenota" and (not isinstance(g, str) or len(q.get("sbagliate", [])) != 3):
+                raise ValueError(dove + ": serve 'giusta' (testo) e 3 risposte 'sbagliate'")
+            if tipo == "verofalso" and not isinstance(g, bool):
+                raise ValueError(dove + ": 'giusta' deve essere true o false")
+            if tipo == "stima" and (isinstance(g, bool) or not isinstance(g, (int, float))):
+                raise ValueError(dove + ": 'giusta' deve essere un numero")
+    return dati
+
+
+def numero(x):
+    """12345.5 -> 12.345,5"""
+    x = round(float(x), 1)
+    s = "{:,.1f}".format(x)
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+# ---------------------------------------------------------------- QR code
+def qr_matrice(testo):
+    dati = testo.encode("utf-8")
+    ver, nd, ne = next((v, d, e) for v, d, e in
+                       ((1, 19, 7), (2, 34, 10), (3, 55, 15), (4, 80, 20)) if len(dati) <= d - 2)
+    bit = "0100" + format(len(dati), "08b") + "".join(format(b, "08b") for b in dati)
+    bit += "0" * min(4, nd * 8 - len(bit))
+    bit += "0" * (-len(bit) % 8)
+    cw = [int(bit[i:i + 8], 2) for i in range(0, len(bit), 8)]
+    for i in range(nd - len(cw)):
+        cw.append(0xEC if i % 2 == 0 else 0x11)
+    esp, log, x = [0] * 512, [0] * 256, 1
+    for i in range(255):
+        esp[i] = x; log[x] = i
+        x <<= 1
+        if x & 256: x ^= 0x11D
+    for i in range(255, 512): esp[i] = esp[i - 255]
+    mul = lambda a, b: 0 if not a or not b else esp[log[a] + log[b]]
+    gen = [1]
+    for i in range(ne):
+        nuovo = gen + [0]
+        for j, g in enumerate(gen): nuovo[j + 1] ^= mul(g, esp[i])
+        gen = nuovo
+    resto = cw + [0] * ne
+    for i in range(nd):
+        c = resto[i]
+        for j, g in enumerate(gen): resto[i + j] ^= mul(g, c)
+    flusso = "".join(format(b, "08b") for b in cw + resto[nd:]) + "0" * 7
+    n = 17 + 4 * ver
+    m = [[None] * n for _ in range(n)]
+    for r0, c0 in ((0, 0), (0, n - 7), (n - 7, 0)):
+        for r in range(-1, 8):
+            for c in range(-1, 8):
+                if 0 <= r0 + r < n and 0 <= c0 + c < n:
+                    m[r0 + r][c0 + c] = int(0 <= r <= 6 and 0 <= c <= 6 and
+                        (r in (0, 6) or c in (0, 6) or (2 <= r <= 4 and 2 <= c <= 4)))
+    for i in range(8, n - 8): m[6][i] = m[i][6] = int(i % 2 == 0)
+    if ver > 1:
+        p = n - 7
+        for r in range(-2, 3):
+            for c in range(-2, 3): m[p + r][p + c] = int(max(abs(r), abs(c)) != 1)
+    fmt = 0b01000 << 10                       # correzione L, maschera 0
+    v = fmt
+    for i in range(14, 9, -1):
+        if v >> i & 1: v ^= 0x537 << (i - 10)
+    fmt = (fmt | v) ^ 0x5412
+    f = lambda i: fmt >> i & 1
+    for i in range(6): m[i][8] = f(i)
+    m[7][8], m[8][8], m[8][7] = f(6), f(7), f(8)
+    for i in range(9, 15): m[8][14 - i] = f(i)
+    for i in range(8): m[8][n - 1 - i] = f(i)
+    for i in range(8, 15): m[n - 15 + i][8] = f(i)
+    m[n - 8][8] = 1
+    k, su, c = 0, True, n - 1
+    while c > 0:
+        if c == 6: c -= 1
+        for r in (range(n - 1, -1, -1) if su else range(n)):
+            for cc in (c, c - 1):
+                if m[r][cc] is None:
+                    m[r][cc] = int(flusso[k]) ^ int((r + cc) % 2 == 0)
+                    k += 1
+        su = not su
+        c -= 2
+    return m
+
+
+def qr_svg(testo):
+    m = qr_matrice(testo)
+    n = len(m) + 8
+    d = "".join("M%d %dh1v1h-1z" % (c + 4, r + 4) for r, riga in enumerate(m) for c, v in enumerate(riga) if v)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges">'
+            '<path fill="#fff" d="M0 0h%dv%dH0z"/><path fill="#000" d="%s"/></svg>' % (n, n, n, n, d))
+
+
+# ---------------------------------------------------------------- gioco
+class Errore(Exception):
+    pass
+
+
+class Gioco:
+    def __init__(self, domande):
+        self.lock = threading.RLock()
+        self.cambio = threading.Condition(self.lock)
+        self.vista = time.monotonic()
+        self.domande = domande
+        self.usate = {t: set() for t in TIPI}
+        self.giocatori = {}          # token -> dict
+        self.coppie = {}             # id -> dict
+        self.prossimo = 1
+        self.capo = None
+        self.cfg = {"n": 15, "livello": "famiglia", "tipi": list(TIPI)}
+        self.pausa = False
+        self.lobby()
+
+    def lobby(self):
+        self.fase, self.fine, self.durata = "lobby", None, 0
+        self.scaletta, self.i, self.q = [], -1, None
+
+    # -- utilita'
+    def _id(self):
+        self.prossimo += 1
+        return self.prossimo
+
+    def online(self, g):
+        return time.monotonic() - g["visto"] < 6
+
+    def membri(self, cid):
+        return [g for g in self.giocatori.values() if g["coppia"] == cid]
+
+    def attive(self):
+        return [c for c in self.coppie if self.membri(c)]
+
+    def scade(self, sec):
+        self.durata, self.fine = sec, time.monotonic() + sec
+
+    def pulisci(self):
+        for c in [c for c in self.coppie if not self.membri(c)]:
+            del self.coppie[c]
+
+    # -- ingresso
+    def entra(self, d):
+        nome = " ".join(str(d.get("nome", "")).split())[:14]
+        if not nome:
+            raise Errore("Scrivi il tuo nome")
+        cid = d.get("coppia")
+        if cid:
+            if cid not in self.coppie:
+                raise Errore("Questa coppia non c'è più")
+            if len(self.membri(cid)) >= 2:
+                raise Errore("Questa coppia è già completa")
+        else:
+            nc = " ".join(str(d.get("nome_coppia", "")).split())[:18]
+            if not nc:
+                raise Errore("Scrivi il nome della coppia")
+            if any(c["nome"].lower() == nc.lower() for c in self.coppie.values()):
+                raise Errore("Nome già preso: scegli la coppia dall'elenco o cambia nome")
+            if len(self.coppie) >= MAX_COPPIE:
+                raise Errore("Ci sono già %d coppie" % MAX_COPPIE)
+            usati = {c["colore"] for c in self.coppie.values()}
+            cid = self._id()
+            self.coppie[cid] = {"id": cid, "nome": nc, "punti": 0, "delta": 0, "intese": 0,
+                                "colore": next(c for c in COLORI if c not in usati)}
+        tok = secrets.token_urlsafe(16)
+        self.giocatori[tok] = {"id": self._id(), "nome": nome, "coppia": cid,
+                               "visto": time.monotonic(), "prenotate": 0}
+        if not self.capo:
+            self.capo = tok
+        return {"token": tok}
+
+    def togli(self, tok):
+        self.giocatori.pop(tok, None)
+        if self.fase in ("lobby", "finale"):
+            self.pulisci()
+        if self.capo == tok:
+            self.capo = next(iter(self.giocatori), None)
+
+    # -- partita
+    def inizia(self):
+        if len(self.attive()) < 2:
+            raise Errore("Servono almeno 2 coppie")
+        self.pulisci()
+        for c in self.coppie.values():
+            c.update(punti=0, delta=0, intese=0)
+        for g in self.giocatori.values():
+            g["prenotate"] = 0
+        liv = LIVELLI[self.cfg["livello"]]
+        tipi = self.cfg["tipi"]
+        mazzi = {}
+        for t in tipi:
+            tutte = [i for i, q in enumerate(self.domande.get(t, [])) if q["livello"] in liv]
+            nuove = [i for i in tutte if i not in self.usate[t]]
+            vecchie = [i for i in tutte if i in self.usate[t]]
+            random.shuffle(nuove); random.shuffle(vecchie)
+            mazzi[t] = nuove + vecchie
+        self.scaletta = []
+        while len(self.scaletta) < self.cfg["n"] and any(mazzi.values()):
+            giro = [t for t in tipi if mazzi[t]]
+            random.shuffle(giro)
+            for t in giro:
+                if len(self.scaletta) < self.cfg["n"]:
+                    self.scaletta.append((t, mazzi[t].pop(0)))
+        if not self.scaletta:
+            raise Errore("Nessuna domanda per queste impostazioni")
+        self.i, self.pausa = -1, False
+        self.avanti()
+
+    def avanti(self):
+        self.i += 1
+        for c in self.coppie.values():
+            c["delta"] = 0
+        if self.i >= len(self.scaletta):
+            self.fase, self.fine, self.q = "finale", None, None
+            return
+        t, k = self.scaletta[self.i]
+        if len(self.usate[t]) >= len(self.domande[t]) - 1:
+            self.usate[t].clear()
+        self.usate[t].add(k)
+        d = self.domande[t][k]
+        self.q = {"tipo": t, "d": d, "risposte": {}, "bloccate": [], "chi": None, "resto": 0,
+                  "righe": [], "vincitore": None}
+        if t == "prenota":
+            op = [d["giusta"]] + list(d["sbagliate"])
+            random.shuffle(op)
+            self.q["opzioni"] = op
+        self.fase = "intro"
+        self.scade(SEC["intro"])
+
+    @property
+    def molt(self):
+        return 2 if self.i == len(self.scaletta) - 1 else 1
+
+    def dai(self, cid, p):
+        c = self.coppie.get(cid)
+        if c:
+            nuovo = max(0, c["punti"] + p)
+            c["delta"] += nuovo - c["punti"]
+            c["punti"] = nuovo
+
+    def esito(self):
+        self.fase = "esito"
+        self.scade(SEC["esito"])
+
+    def prenota(self, tok):
+        g = self.giocatori[tok]
+        if self.fase != "domanda" or self.q["tipo"] != "prenota" or g["coppia"] in self.q["bloccate"]:
+            return
+        self.q["resto"] = self.fine - time.monotonic()
+        self.q["chi"] = tok
+        self.fase = "prenotato"
+        self.scade(SEC["rispondi"])
+
+    def sbagliata(self):
+        tok, self.q["chi"] = self.q["chi"], None
+        g = self.giocatori.get(tok)
+        if g:
+            self.dai(g["coppia"], -PENALITA * self.molt)
+            self.q["bloccate"].append(g["coppia"])
+        if all(c in self.q["bloccate"] for c in self.attive()):
+            return self.esito()
+        self.fase = "domanda"
+        self.scade(max(8, self.q["resto"]))
+
+    def rispondi(self, tok, val):
+        g, q = self.giocatori[tok], self.q
+        if self.fase == "prenotato":
+            if q["chi"] != tok or val not in q["opzioni"]:
+                return
+            if val == q["d"]["giusta"]:
+                self.dai(g["coppia"], PUNTI_PRENOTA * self.molt)
+                g["prenotate"] += 1
+                q["vincitore"] = tok
+                self.esito()
+            else:
+                self.sbagliata()
+            return
+        if self.fase != "domanda" or q["tipo"] == "prenota" or tok in q["risposte"]:
+            return
+        if q["tipo"] == "verofalso":
+            if not isinstance(val, bool):
+                return
+        else:
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not 0 <= val <= 1e12:
+                raise Errore("Scrivi un numero")
+        q["risposte"][tok] = (val, max(0.0, self.fine - time.monotonic()) / self.durata)
+        self.forse_chiudi()
+
+    def forse_chiudi(self):
+        r = self.q["risposte"]
+        attesi = [t for t, g in self.giocatori.items() if self.online(g)]
+        if r and all(t in r for t in attesi):
+            self.chiudi()
+
+    def chiudi(self):
+        q = self.q
+        ok = q["d"]["giusta"]
+        if q["tipo"] == "verofalso":
+            for cid in self.attive():
+                toks = [t for t, g in self.giocatori.items() if g["coppia"] == cid]
+                p, giuste = 0, 0
+                for t in toks:
+                    if t in q["risposte"] and q["risposte"][t][0] == ok:
+                        giuste += 1
+                        p += 50 + round(q["risposte"][t][1] * 5) * 10
+                if len(toks) == 1:
+                    p *= 2                    # chi gioca da solo vale per due
+                elif giuste == 2:
+                    p += BONUS_INTESA
+                    self.coppie[cid]["intese"] += 1
+                self.dai(cid, p * self.molt)
+        elif q["tipo"] == "stima":
+            righe = []
+            for cid in self.attive():
+                v = [q["risposte"][t][0] for t, g in self.giocatori.items()
+                     if g["coppia"] == cid and t in q["risposte"]]
+                if v:
+                    media = round(sum(v) / len(v), 1)
+                    righe.append({"cid": cid, "media": media, "valori": v, "dist": abs(media - ok)})
+            righe.sort(key=lambda r: r["dist"])
+            for r in righe:
+                pos = sum(1 for x in righe if x["dist"] < r["dist"])
+                r["primo"] = pos == 0
+                # con piu' coppie in gara l'ultimo posto non prende punti
+                if pos < len(PUNTI_STIMA) and (pos == 0 or pos < len(self.attive()) - 1):
+                    p = PUNTI_STIMA[pos] + (BONUS_CENTRO if r["dist"] == 0 else 0)
+                    self.dai(r["cid"], p * self.molt)
+            q["righe"] = righe
+        self.esito()
+
+    def tick(self):
+        # se il telefono di chi comanda sparisce, il comando passa a un altro
+        capo = self.giocatori.get(self.capo)
+        if not capo or time.monotonic() - capo["visto"] > 25:
+            vivo = next((t for t, g in self.giocatori.items() if self.online(g)), None)
+            if vivo:
+                self.capo = vivo
+        if self.fase == "domanda" and self.q["tipo"] != "prenota":
+            self.forse_chiudi()
+        if self.fine is None or time.monotonic() < self.fine:
+            return
+        if self.fase == "intro":
+            self.fase = "domanda"
+            self.scade(SEC[self.q["tipo"]])
+        elif self.fase == "domanda":
+            self.esito() if self.q["tipo"] == "prenota" else self.chiudi()
+        elif self.fase == "prenotato":
+            self.sbagliata()
+        elif self.fase == "esito" and not self.pausa:
+            self.avanti()
+
+    def azione(self, tok, d):
+        a = d.get("a")
+        if a == "entra":
+            return self.entra(d)
+        if tok not in self.giocatori:
+            raise Errore("Rientra nel gioco")
+        if a == "prenota":
+            self.prenota(tok)
+        elif a == "rispondi":
+            self.rispondi(tok, d.get("v"))
+        elif a == "esci":
+            if self.fase in ("lobby", "finale"):
+                self.togli(tok)
+        elif tok != self.capo:
+            raise Errore("Solo chi guida la partita può farlo")
+        elif a == "config" and self.fase in ("lobby", "finale"):
+            if d.get("n") in (10, 15, 20, 30): self.cfg["n"] = d["n"]
+            if d.get("livello") in LIVELLI: self.cfg["livello"] = d["livello"]
+            if isinstance(d.get("tipi"), list):
+                t = [x for x in TIPI if x in d["tipi"]]
+                if t: self.cfg["tipi"] = t
+        elif a == "inizia" and self.fase in ("lobby", "finale"):
+            self.inizia()
+        elif a == "avanti" and self.fase == "esito":
+            self.pausa = False
+            self.avanti()
+        elif a == "pausa" and self.fase == "esito":
+            self.pausa = not self.pausa
+            if not self.pausa: self.scade(4)
+        elif a == "termina" and self.fase == "esito":
+            self.i = len(self.scaletta)
+            self.avanti()
+        elif a == "sala" and self.fase == "finale":
+            self.lobby()
+            self.pulisci()
+        elif a == "rimuovi" and self.fase == "lobby":
+            for t, g in list(self.giocatori.items()):
+                if g["id"] == d.get("id") and t != tok: self.togli(t)
+        return {}
+
+    # -- cosa vede ciascuno
+    def comune(self):
+        s = {"fase": self.fase, "resta": 0, "durata": self.durata, "pausa": self.pausa}
+        if self.fine is not None:
+            s["resta"] = max(0, int((self.fine - time.monotonic()) * 1000))
+        if self.q:
+            s.update(tipo=self.q["tipo"], num=self.i + 1, tot=len(self.scaletta), doppia=self.molt == 2)
+        return s
+
+    def risposta_testo(self):
+        d = self.q["d"]
+        if self.q["tipo"] == "verofalso": return "Vero" if d["giusta"] else "Falso"
+        if self.q["tipo"] == "stima":
+            n = str(d["giusta"]) if d.get("anno") else numero(d["giusta"])
+            return (n + " " + d.get("unita", "")).strip()
+        return d["giusta"]
+
+    def vista_tv(self):
+        s = self.comune()
+        q = self.q
+        s["coppie"] = [{
+            "id": c["id"], "nome": c["nome"], "colore": c["colore"], "punti": c["punti"], "delta": c["delta"],
+            "bloccata": bool(q and self.fase != "esito" and c["id"] in q["bloccate"]),
+            "membri": [{"nome": g["nome"], "online": self.online(g),
+                        "fatto": bool(q and (t in q["risposte"] or q["chi"] == t))}
+                       for t, g in self.giocatori.items() if g["coppia"] == c["id"]]
+        } for c in self.coppie.values()]
+        capo = self.giocatori.get(self.capo)
+        s["capo"] = capo["nome"] if capo else None
+        if q and self.fase != "intro":
+            s["domanda"] = q["d"]["domanda"]
+            if q["tipo"] == "prenota" and (self.fase == "prenotato" or q["bloccate"]) and self.fase != "esito":
+                s["opzioni"] = q["opzioni"]
+            if q["chi"] in self.giocatori:
+                g = self.giocatori[q["chi"]]
+                s["chi"] = {"nome": g["nome"], "coppia": g["coppia"]}
+        if self.fase == "esito":
+            s["risposta"], s["nota"] = self.risposta_testo(), q["d"].get("nota", "")
+            f = str if q["d"].get("anno") else numero
+            def anno(x): return ("%g" % x if x < 1e6 else numero(x)).replace(".", ",") if q["d"].get("anno") else f(x)
+            s["righe"] = [{"cid": r["cid"], "media": anno(r["media"]), "valori": [anno(v) for v in r["valori"]],
+                           "primo": r["primo"]} for r in q["righe"]]
+            v = self.giocatori.get(q["vincitore"])
+            s["vincitore"] = v["nome"] if v else None
+        if self.fase == "finale":
+            s["premi"] = []
+            top = max([g["prenotate"] for g in self.giocatori.values()] or [0])
+            if top:
+                s["premi"].append(["Dito più veloce", ", ".join(g["nome"] for g in self.giocatori.values() if g["prenotate"] == top)])
+            top = max([c["intese"] for c in self.coppie.values()] or [0])
+            if top:
+                s["premi"].append(["Coppia più in sintonia", ", ".join(c["nome"] for c in self.coppie.values() if c["intese"] == top)])
+        return s
+
+    def vista_telefono(self, tok):
+        g = self.giocatori.get(tok)
+        s = self.comune()
+        if not g:
+            return {"fuori": True, "fase": self.fase, "resta": 0, "coppie": [
+                {"id": c["id"], "nome": c["nome"], "colore": c["colore"], "membri": [m["nome"] for m in self.membri(c["id"])]}
+                for c in self.coppie.values()]}
+        g["visto"] = time.monotonic()
+        c, q = self.coppie[g["coppia"]], self.q
+        s.update(nome=g["nome"], coppia=c["nome"], colore=c["colore"], punti=c["punti"], capo=tok == self.capo)
+        s["compagno"] = next((m["nome"] for m in self.membri(c["id"]) if m is not g), None)
+        if self.fase in ("lobby", "finale"):
+            s["cfg"] = self.cfg
+            s["pronte"] = len(self.attive())
+            guida = self.giocatori.get(self.capo)
+            s["guida"] = guida["nome"] if guida else ""
+            if s["capo"] and self.fase == "lobby":
+                s["altri"] = [{"id": x["id"], "nome": x["nome"]} for t, x in self.giocatori.items() if t != tok]
+            if self.fase == "finale":
+                s["posto"] = 1 + sum(1 for x in self.coppie.values() if x["punti"] > c["punti"])
+        elif self.fase in ("domanda", "prenotato"):
+            s["bloccato"] = c["id"] in q["bloccate"]
+            s["fatto"] = tok in q["risposte"]
+            if s["fatto"]:
+                v = q["risposte"][tok][0]
+                s["mia"] = ("Vero" if v else "Falso") if isinstance(v, bool) else ("%g" % v if q["d"].get("anno") else numero(v))
+            if q["tipo"] == "stima": s["unita"] = q["d"].get("unita", "")
+            if self.fase == "prenotato":
+                s["tocca"] = q["chi"] == tok
+                x = self.giocatori.get(q["chi"])
+                s["chi"] = x["nome"] if x else ""
+                if s["tocca"]: s["opzioni"] = q["opzioni"]
+        elif self.fase == "esito":
+            s["delta"], s["risposta"] = c["delta"], self.risposta_testo()
+        return s
+
+
+# ---------------------------------------------------------------- partite
+class Stanze:
+    def __init__(self, domande):
+        self.domande, self.lock, self.tutte = domande, threading.Lock(), {}
+
+    def crea(self):
+        with self.lock:
+            if len(self.tutte) >= MAX_STANZE:
+                raise Errore("Troppe partite aperte, riprova tra poco")
+            while True:
+                c = "".join(secrets.choice(LETTERE) for _ in range(4))
+                if c not in self.tutte:
+                    break
+            self.tutte[c] = Gioco(self.domande)
+            return c
+
+    def trova(self, codice):
+        with self.lock:
+            g = self.tutte.get(str(codice or "").strip().upper())
+        if g:
+            g.vista = time.monotonic()
+        return g
+
+    def orologio(self):
+        while True:
+            time.sleep(0.05)
+            ora = time.monotonic()
+            with self.lock:
+                for c in [c for c, g in self.tutte.items() if ora - g.vista > SCADENZA_STANZA]:
+                    del self.tutte[c]
+                giochi = list(self.tutte.values())
+            for g in giochi:
+                with g.lock:
+                    try:
+                        prima = g.fase, g.fine, g.i, g.capo
+                        g.tick()
+                        if prima != (g.fase, g.fine, g.i, g.capo):
+                            g.cambio.notify_all()
+                    except Exception as e:    # un errore non deve fermare le partite
+                        print("Errore:", repr(e), flush=True)
+
+
+# ---------------------------------------------------------------- web
+class Web(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+    timeout = 180
+    stanze = None
+
+    def log_message(self, *a):
+        pass
+
+    def manda(self, corpo, tipo="application/json; charset=utf-8", stato=200):
+        if not isinstance(corpo, (str, bytes)):
+            corpo = json.dumps(corpo, ensure_ascii=False)
+        if isinstance(corpo, str):
+            corpo = corpo.encode("utf-8")
+        self.send_response(stato)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corpo)
+
+    def base(self):
+        """Indirizzo pubblico del sito, da mettere nel QR."""
+        b = os.environ.get("RENDER_EXTERNAL_URL")
+        return b.rstrip("/") if b else "http://" + self.headers.get("Host", "localhost")[:60]
+
+    def attendi(self, g, vista, u):
+        """Tiene la richiesta in attesa finche' non cambia qualcosa: aggiornamenti immediati, poco traffico."""
+        nota = parse_qs(u.query).get("k", [""])[0]
+        limite = time.monotonic() + ATTESA
+        with g.lock:
+            while True:
+                s = vista()
+                h = hashlib.md5(json.dumps({k: v for k, v in s.items() if k != "resta"}).encode()).hexdigest()[:10]
+                manca = limite - time.monotonic()
+                if h != nota or manca <= 0:
+                    s["k"] = h
+                    return s
+                g.cambio.wait(manca)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        u = urlsplit(self.path)
+        p = u.path
+        if p == "/salute":
+            return self.manda({"ok": True})
+        if p in ("/", "/tv"):
+            with open(os.path.join(QUI, "web", "tv.html" if p == "/tv" else "telefono.html"), "rb") as f:
+                return self.manda(f.read(), "text/html; charset=utf-8")
+        if p in ("/api/tv", "/api/telefono", "/api/indirizzi"):
+            codice = parse_qs(u.query).get("c", [""])[0].strip().upper()
+            g = self.stanze.trova(codice)
+            if not g:
+                return self.manda({"senza_partita": True})
+        if p == "/api/tv":
+            return self.manda(self.attendi(g, g.vista_tv, u))
+        if p == "/api/telefono":
+            tok = self.headers.get("X-Token", "")
+            return self.manda(self.attendi(g, lambda: g.vista_telefono(tok), u))
+        if p == "/api/indirizzi":
+            b = self.base()
+            return self.manda({"url": b.split("://", 1)[1], "codice": codice, "qr": qr_svg(b + "/?c=" + codice)})
+        self.manda({"errore": "Pagina inesistente"}, stato=404)
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            n = -1
+        if self.path != "/api/azione" or not 0 <= n <= 4096:
+            self.close_connection = True
+            return self.manda({"errore": "Richiesta non valida"}, stato=400)
+        try:
+            d = json.loads(self.rfile.read(n).decode("utf-8"))
+            if not isinstance(d, dict): raise ValueError
+            if d.get("a") == "crea":
+                return self.manda({"codice": self.stanze.crea()})
+            g = self.stanze.trova(d.get("c"))
+            if not g:
+                raise Errore("Questa partita non c'è più")
+            with g.lock:
+                r = g.azione(self.headers.get("X-Token", ""), d)
+                g.cambio.notify_all()
+            self.manda(r)
+        except Errore as e:
+            self.manda({"errore": str(e)}, stato=409)
+        except (ValueError, TypeError):
+            self.manda({"errore": "Richiesta non valida"}, stato=400)
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"     # su Windows eviterebbe l'errore "porta occupata"
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
+
+
+def main():
+    try:
+        Web.stanze = Stanze(carica_domande())
+    except (OSError, ValueError) as e:
+        print("Non riesco a leggere le domande:", e, flush=True)
+        return 1
+    srv = Server(("0.0.0.0", PORTA), Web)
+    threading.Thread(target=Web.stanze.orologio, daemon=True).start()
+    print("Quiz a coppie acceso sulla porta %d - schermo: /tv" % PORTA, flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

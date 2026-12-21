@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: quiz-a-coppie
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: python quiz_server.py
+    healthCheckPath: /salute

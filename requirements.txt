@@ -1,0 +1,1 @@
+# Nessuna libreria necessaria: il quiz usa solo Python
