@@ -148,7 +148,64 @@ class Gioco:
         self.capo = None
         self.cfg = {"n": 15, "livello": "famiglia", "tipi": list(TIPI)}
         self.pausa = False
+        self.robot, self.umano, self.piano = {}, None, (None, {})
         self.lobby()
+
+    # -- demo: giocatori finti
+    def prepara_demo(self):
+        """Tre coppie finte; il primo telefono e' di chi guarda, che puo' anche giocare."""
+        for nc, nomi in (("La tua coppia", ("Tu", "Anna")), ("I Fulmini", ("Luca", "Sara")), ("Volpi", ("Gino", "Marta"))):
+            cid = None
+            for n in nomi:
+                t = self.entra({"nome": n, "coppia": cid, "nome_coppia": nc})["token"]
+                cid = self.giocatori[t]["coppia"]
+                self.robot[t] = True
+                self.umano = self.umano or t
+        self.cfg["n"] = 10
+        self.inizia()
+        return self.umano
+
+    def muovi_robot(self):
+        ora = time.monotonic()
+        for t in self.robot:
+            if t in self.giocatori and t != self.umano:
+                self.giocatori[t]["visto"] = ora
+        if self.fase not in ("domanda", "prenotato"):
+            return False
+        tipo = self.q["tipo"]
+        passo = (self.i, self.fase, len(self.q["bloccate"]))
+        if self.piano[0] != passo:
+            attese = {}
+            for t in self.robot:
+                if self.fase == "prenotato":
+                    a = 6 if t == self.umano else random.uniform(1.8, 3)
+                elif tipo == "prenota":
+                    a = 9 if t == self.umano else random.uniform(3.5, 9)
+                elif tipo == "verofalso":
+                    a = 9 if t == self.umano else random.uniform(2, 7)
+                else:
+                    a = 18 if t == self.umano else random.uniform(4, 11)
+                attese[t] = ora + a
+            self.piano = (passo, attese)
+        for t, quando in list(self.piano[1].items()):
+            if ora < quando or t not in self.giocatori:
+                continue
+            del self.piano[1][t]
+            g = self.q["d"]["giusta"]
+            if self.fase == "prenotato":
+                if self.q["chi"] != t:
+                    continue
+                self.rispondi(t, g if random.random() < .65 else random.choice(self.q["d"]["sbagliate"]))
+            elif tipo == "prenota":
+                self.prenota(t)
+            elif tipo == "verofalso":
+                self.rispondi(t, g if random.random() < .7 else not g)
+            elif self.q["d"].get("anno"):
+                self.rispondi(t, g + random.randint(-40, 40))
+            else:
+                self.rispondi(t, max(1, round(g * random.uniform(.7, 1.3))))
+            return True
+        return False
 
     def lobby(self):
         self.fase, self.fine, self.durata = "lobby", None, 0
@@ -521,7 +578,7 @@ class Stanze:
     def __init__(self, domande):
         self.domande, self.lock, self.tutte = domande, threading.Lock(), {}
 
-    def crea(self):
+    def crea(self, demo=False):
         with self.lock:
             if len(self.tutte) >= MAX_STANZE:
                 raise Errore("Troppe partite aperte, riprova tra poco")
@@ -529,8 +586,12 @@ class Stanze:
                 c = "".join(secrets.choice(LETTERE) for _ in range(4))
                 if c not in self.tutte:
                     break
-            self.tutte[c] = Gioco(self.domande)
-            return c
+            g = Gioco(self.domande)
+            r = {"codice": c}
+            if demo:
+                r["token"] = g.prepara_demo()
+            self.tutte[c] = g
+            return r
 
     def trova(self, codice):
         with self.lock:
@@ -552,7 +613,7 @@ class Stanze:
                     try:
                         prima = g.fase, g.fine, g.i, g.capo
                         g.tick()
-                        if prima != (g.fase, g.fine, g.i, g.capo):
+                        if (g.robot and g.muovi_robot()) or prima != (g.fase, g.fine, g.i, g.capo):
                             g.cambio.notify_all()
                     except Exception as e:    # un errore non deve fermare le partite
                         print("Errore:", repr(e), flush=True)
@@ -608,8 +669,9 @@ class Web(BaseHTTPRequestHandler):
         p = u.path
         if p == "/salute":
             return self.manda({"ok": True})
-        if p in ("/", "/tv"):
-            with open(os.path.join(QUI, "web", "tv.html" if p == "/tv" else "telefono.html"), "rb") as f:
+        pagine = {"/": "telefono.html", "/tv": "tv.html", "/demo": "demo.html"}
+        if p in pagine:
+            with open(os.path.join(QUI, "web", pagine[p]), "rb") as f:
                 return self.manda(f.read(), "text/html; charset=utf-8")
         if p in ("/api/tv", "/api/telefono", "/api/indirizzi"):
             codice = parse_qs(u.query).get("c", [""])[0].strip().upper()
@@ -638,7 +700,7 @@ class Web(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(n).decode("utf-8"))
             if not isinstance(d, dict): raise ValueError
             if d.get("a") == "crea":
-                return self.manda({"codice": self.stanze.crea()})
+                return self.manda(self.stanze.crea(d.get("demo") is True))
             g = self.stanze.trova(d.get("c"))
             if not g:
                 raise Errore("Questa partita non c'è più")

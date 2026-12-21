@@ -39,6 +39,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #4FA3FF;outline-offse
 var S=null,chiave='',tok='',fineT=0,terminaOk=false,perse=0,modo='',cod='';
 try{tok=localStorage.getItem('quiz_token')||'';cod=localStorage.getItem('quiz_codice')||''}catch(z){}
 var dalQR=/[?&]c=([A-Za-z]{4})/.exec(location.search);if(dalQR)cod=dalQR[1].toUpperCase();
+var demo=/[?&]t=([\w-]+)/.exec(location.search);if(demo)tok=demo[1];
 function codice(){cod=$('cod').value.replace(/[^a-z]/gi,'').toUpperCase();if(cod.length!==4){cod='';return errore('Il codice ha 4 lettere')}chiave='';cercato=true;aggiorna()}
 var cercato=false;
 function $(i){return document.getElementById(i)}
@@ -75,7 +76,7 @@ function opzione(i){vibra(30);manda({a:'rispondi',v:S.opzioni[i]})}
 function disegna(){
  var h='';
  if(S.senza_partita){
-  if(modo!=='codice'){modo='codice';$('v').innerHTML='<h1>Quiz a coppie</h1><p>Scrivi il codice di 4 lettere che vedi sullo schermo.</p><label for="cod">Codice partita</label><input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" style="font-size:40px;letter-spacing:.2em;text-transform:uppercase" onkeydown="if(event.keyCode===13)codice()"><button class="oro" onclick="codice()">Entra</button>'}
+  if(modo!=='codice'){modo='codice';$('v').innerHTML='<h1>Quiz a coppie</h1><p>Scrivi il codice di 4 lettere che vedi sullo schermo.</p><label for="cod">Codice partita</label><input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" style="font-size:40px;letter-spacing:.2em;text-transform:uppercase" onkeydown="if(event.keyCode===13)codice()"><button class="oro" onclick="codice()">Entra</button>'+(demo?'':'<p style="margin-top:32px">Vuoi solo vedere come funziona? <a href="/demo" style="color:#FFC629">Guarda la demo</a></p>')}
   if(cercato){cercato=false;errore('Nessuna partita con questo codice')}return}
  cercato=false;
  if(S.fuori){

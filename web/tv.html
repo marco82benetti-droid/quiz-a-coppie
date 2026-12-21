@@ -143,10 +143,11 @@ function sveglia(){try{if(!audio)audio=new(window.AudioContext||window.webkitAud
 document.addEventListener('click',function(v){if(v.target.tagName!=='BUTTON')sveglia()});
 document.addEventListener('keydown',function(v){if(v.keyCode===13||v.keyCode===32)sveglia()});
 // il codice resta memorizzato: se la TV ricarica la pagina, la partita continua
-function apri(){get('/api/indirizzi?c='+cod,function(d){if(d.senza_partita)return crea();ind=d;try{localStorage.setItem('quiz_tv',cod)}catch(z){}giro()},function(){setTimeout(apri,2000)})}
-function crea(){var x=new XMLHttpRequest();x.open('POST','/api/azione');x.setRequestHeader('Content-Type','application/json');
+function apri(){get('/api/indirizzi?c='+cod,function(d){if(d.senza_partita)return crea();ind=d;if(!fisso)try{localStorage.setItem('quiz_tv',cod)}catch(z){}giro()},function(){setTimeout(apri,2000)})}
+function crea(){if(fisso){document.body.className='lobby';$('scena').innerHTML='<h1>Demo finita</h1>';return}var x=new XMLHttpRequest();x.open('POST','/api/azione');x.setRequestHeader('Content-Type','application/json');
  function ko(){setTimeout(crea,3000)}x.onerror=ko;
  x.onload=function(){var d={};try{d=JSON.parse(x.responseText)}catch(z){}if(!d.codice)return ko();cod=d.codice;apri()};x.send('{"a":"crea"}')}
-try{cod=localStorage.getItem('quiz_tv')||''}catch(z){}
+var fisso=/[?&]c=([A-Z]{4})/.exec(location.search);   // usato dalla pagina demo
+if(fisso)cod=fisso[1];else try{cod=localStorage.getItem('quiz_tv')||''}catch(z){}
 if(cod)apri();else crea();
 </script></body></html>
