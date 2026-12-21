@@ -1,38 +1,38 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#17130A"><title>Quiz a coppie</title>
+<meta name="theme-color" content="#150B3B"><title>Quiz a coppie</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#17130A;color:#fff;font-size:18px;line-height:1.4;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#150B3B radial-gradient(circle at 50% 0,#4A2A9E 0,#150B3B 65%) no-repeat;color:#fff;font-size:18px;line-height:1.4;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #tutto{min-height:100%;display:flex;flex-direction:column}
-#cima{display:none;padding:12px 18px;padding-top:calc(12px + env(safe-area-inset-top));color:#17130A;font-weight:700;justify-content:space-between}
+#cima{display:none;padding:12px 18px;padding-top:calc(12px + env(safe-area-inset-top));color:#150B3B;font-weight:700;justify-content:space-between}
 #cima span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:12px}
-#tempo{height:6px;background:#3a3427}#tempo i{display:block;height:100%;background:#fff;width:0}
+#tempo{height:6px;background:#33276B}#tempo i{display:block;height:100%;background:#fff;width:0}
 #v{flex:1;display:flex;flex-direction:column;padding:20px 18px calc(24px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto}
 h1{font-size:34px;line-height:1.1;font-weight:900;letter-spacing:-.02em;margin-bottom:10px}
 h2{font-size:18px;margin:24px 0 8px}
 label{font-weight:700;display:block;margin:16px 0 6px}
-input{width:100%;font-size:20px;padding:14px;border-radius:12px;border:2px solid #6b6350;background:#fff;color:#17130A;-webkit-user-select:text;user-select:text}
-button{font:inherit;font-weight:800;font-size:20px;border:0;border-radius:14px;padding:16px;width:100%;background:#fff;color:#17130A;margin-top:12px;cursor:pointer}
+input{width:100%;font-size:20px;padding:14px;border-radius:12px;border:2px solid #8478BE;background:#fff;color:#150B3B;-webkit-user-select:text;user-select:text}
+button{font:inherit;font-weight:800;font-size:20px;border:0;border-radius:14px;padding:16px;width:100%;background:#fff;color:#150B3B;margin-top:12px;cursor:pointer}
 button:active{transform:scale(.98)}button:disabled{opacity:.4}
 button:focus-visible,input:focus-visible{outline:4px solid #4FA3FF;outline-offset:2px}
-.oro{background:#FFC629}.lin{background:none;color:#fff;border:2px solid #6b6350;font-size:16px;padding:12px}
+.oro{background:#FFC629}.lin{background:none;color:#fff;border:2px solid #8478BE;font-size:16px;padding:12px}
 .cop{display:flex;align-items:center;text-align:left}.cop i{width:22px;height:22px;border-radius:50%;margin-right:12px;flex:none}
 .cop small{display:block;font-weight:500;font-size:15px}
 .mezzo{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center}
 .mezzo p{font-size:20px}
-.scelte{display:flex;flex-wrap:wrap;margin:0 -4px}.scelte button{flex:1 1 40%;margin:4px;width:auto;font-size:16px;padding:12px 6px;background:#3a3427;color:#fff}
-.scelte button.si{background:#FFC629;color:#17130A}
-#pulsante{width:min(78vw,340px);height:min(78vw,340px);border-radius:50%;margin:0 auto;background:#E5283A;color:#fff;font-size:34px;font-weight:900;box-shadow:0 16px 0 #8E1420,0 16px 0 10px #3a3427;touch-action:none}
-#pulsante:active{transform:translateY(12px);box-shadow:0 4px 0 #8E1420,0 4px 0 10px #3a3427}
-#pulsante:disabled{opacity:1;background:#6b6350;box-shadow:0 16px 0 #4a4436,0 16px 0 10px #3a3427}
+.scelte{display:flex;flex-wrap:wrap;margin:0 -4px}.scelte button{flex:1 1 40%;margin:4px;width:auto;font-size:16px;padding:12px 6px;background:#33276B;color:#fff}
+.scelte button.si{background:#FFC629;color:#150B3B}
+#pulsante{width:min(78vw,340px);height:min(78vw,340px);border-radius:50%;margin:0 auto;background:#E5283A;color:#fff;font-size:34px;font-weight:900;box-shadow:0 16px 0 #8E1420,0 16px 0 10px #33276B;touch-action:none}
+#pulsante:active{transform:translateY(12px);box-shadow:0 4px 0 #8E1420,0 4px 0 10px #33276B}
+#pulsante:disabled{opacity:1;background:#8478BE;box-shadow:0 16px 0 #473A86,0 16px 0 10px #33276B}
 .vf{flex:1;font-size:40px;font-weight:900;min-height:140px}.vero{background:#3DDC84}.falso{background:#FF8A80}
 .opz button{padding:22px 14px;font-size:22px}
 .num{font-size:64px;font-weight:900;line-height:1.1}
 #err{position:fixed;left:18px;right:18px;bottom:24px;background:#fff;color:#A3101F;font-weight:700;padding:14px;border-radius:12px;display:none;text-align:center}
 .via{display:flex;align-items:center;justify-content:space-between;padding:4px 0}.via button{width:auto;margin:0;padding:8px 14px;font-size:15px}
-#cima{align-items:center}#cima span{flex:1}#esci{width:auto;margin:0 0 0 14px;padding:8px 14px;font-size:16px;background:#17130A;color:#fff;border-radius:10px;flex:none}
+#cima{align-items:center}#cima span{flex:1}#esci{width:auto;margin:0 0 0 14px;padding:8px 14px;font-size:16px;background:#150B3B;color:#fff;border-radius:10px;flex:none}
 </style></head><body>
 <div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="esci(this)">Esci</button></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
 <div id="err" role="alert"></div>
@@ -58,23 +58,27 @@ function esci(b){if(!esciOk){esciOk=true;b.textContent='Sicuro?';setTimeout(func
  esciOk=false;b.textContent='Esci';manda({a:'esci'},dimentica)}
 function dimentica(){salva('');cod='';try{localStorage.removeItem('quiz_codice');history.replaceState(null,'','/')}catch(z){}aggiorna()}
 if(demo)$('esci').style.display='none';
-function entra(id){var n=$('nome').value;manda({a:'entra',nome:n,coppia:id||null,nome_coppia:id?'':$('nc').value},function(r){salva(r.token)})}
-function elencoCoppie(){var h='',lib=S.coppie.filter(function(c){return c.membri.length<2});
+var MODO='coppie';
+function modoIngresso(m){MODO=m;chiave='';modo='';var n=$('nome')?$('nome').value:'';disegna();$('nome').value=n}
+function entra(id){var n=$('nome').value;manda({a:'entra',modo:MODO,nome:n,coppia:id||null,nome_coppia:id||!$('nc')?'':$('nc').value},function(r){salva(r.token)})}
+function elencoCoppie(){var h='',lib=S.singoli?[]:S.coppie.filter(function(c){return c.membri.length<2});
  if(lib.length)h+='<h2>Unisciti a chi ti aspetta</h2>';
  lib.forEach(function(c){h+='<button class="cop" onclick="entra('+c.id+')"><i style="background:'+c.colore+'"></i><span>'+e(c.nome)+'<small>con '+e(c.membri[0]||'nessuno')+'</small></span></button>'});
  return h}
 function config(){var c=S.cfg;function g(t,k,o){return '<h2>'+t+'</h2><div class="scelte">'+o.map(function(x){
   var si=k==='tipi'?c.tipi.indexOf(x[0])>=0:c[k]===x[0];
   return '<button aria-pressed="'+si+'" class="'+(si?'si':'')+'" onclick="scegli(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'}
- return g('Livello','livello',[['bambini','Bambini'],['famiglia','Famiglia'],['adulti','Ragazzi e adulti'],['tutto','Tutto misto']])+
+ return (S.fase==='lobby'?g('Come si gioca','modo',[['coppie','In coppia'],['singoli','Da soli']]):'')+g('Livello','livello',[['bambini','Bambini'],['famiglia','Famiglia'],['adulti','Ragazzi e adulti'],['tutto','Tutto misto']])+
   g('Domande','n',[[10,'10'],[15,'15'],[20,'20'],[30,'30']])+
-  g('Prove','tipi',[['prenota','Prenota!'],['verofalso','Vero o falso'],['stima','Stima']])}
+  g('Prove','tipi',S.tipi.map(function(t){return [t,PROVE[t]]}))}
 function scegli(k,v){var d={a:'config'};
- if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;
+ if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;else if(k==='modo')d.modo=v;
  else{var t=S.cfg.tipi.slice(),i=t.indexOf(v);if(i>=0)t.splice(i,1);else t.push(v);if(!t.length)return errore('Lascia almeno una prova');d.tipi=t}
  manda(d)}
-function via(){return S.pronte<2?'<button disabled>Servono almeno 2 coppie</button>':'<button class="oro" onclick="manda({a:\'inizia\'})">'+(S.fase==='finale'?'Rivincita':'Inizia la partita')+'</button>'}
+var PROVE={prenota:'Prenota!',verofalso:'Vero o falso',stima:'Stima',immagine:'Immagine misteriosa',suono:'Che suono è?',film:'Indovina il film',chi:'Chi sono?'};
+function via(){return S.pronte<S.minimo?'<button disabled>Servono almeno 2 coppie</button>':'<button class="oro" onclick="manda({a:\'inizia\'})">'+(S.fase==='finale'?'Rivincita':'Inizia la partita')+'</button>'}
 function guida(){return S.capo?'<button class="oro" onclick="manda({a:\'avanti\'})">Avanti</button><button class="lin" onclick="manda({a:\'pausa\'})">'+(S.pausa?'Riprendi':'Pausa')+'</button><button class="lin" onclick="termina(this)">Termina partita</button>':''}
+function salta(t){return S.capo?'<button class="lin" onclick="manda({a:\'salta\'})">'+t+'</button>':''}
 function termina(b){if(!terminaOk){terminaOk=true;b.textContent='Tocca ancora per terminare';setTimeout(function(){terminaOk=false;b.textContent='Termina partita'},3000)}else{terminaOk=false;manda({a:'termina'})}}
 function stima(){var t=$('num').value.replace(/[\s.]/g,'').replace(',','.');if(!/^\d+(\.\d+)?$/.test(t))return errore('Scrivi un numero');manda({a:'rispondi',v:+t})}
 function opzione(i){vibra(30);manda({a:'rispondi',v:S.opzioni[i]})}
@@ -86,29 +90,33 @@ function disegna(){
   if(cercato){cercato=false;errore('Nessuna partita con questo codice')}return}
  cercato=false;
  if(S.fuori){
-  if(modo!=='entra'){modo='entra';$('v').innerHTML='<h1>Quiz a coppie</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><div id="lista"></div><h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button><button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>'}
+  var mm=S.vuota?MODO:S.singoli?'singoli':'coppie';if(!S.vuota)MODO=mm;
+  if(modo!=='entra'+mm+S.vuota){var pn=$('nome')?$('nome').value:'';modo='entra'+mm+S.vuota;$('v').innerHTML='<h1>Quiz a coppie</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off">'+(S.vuota?'<h2>Come si gioca?</h2><div class="scelte"><button class="'+(mm==='coppie'?'si':'')+'" onclick="modoIngresso(\'coppie\')">In coppia</button><button class="'+(mm==='singoli'?'si':'')+'" onclick="modoIngresso(\'singoli\')">Da soli</button></div>':'')+'<div id="lista"></div>'+(mm==='singoli'?'<button class="oro" onclick="entra()">Entra</button>':'<h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>')+'<button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>';$('nome').value=pn}
   $('lista').innerHTML=elencoCoppie();return}
  modo='';
  if(S.fase==='lobby'){
-  h='<h1>Ci sei, '+e(S.nome)+'!</h1><p>'+(S.compagno?'Giochi con '+e(S.compagno)+'.':'Aspetti il tuo compagno: può unirsi a “'+e(S.coppia)+'”. Puoi giocare anche senza.')+'</p>';
+  h='<h1>Ci sei, '+e(S.nome)+'!</h1><p>'+(S.singoli?'Giochi da solo contro tutti.':S.compagno?'Giochi con '+e(S.compagno)+'.':'Aspetti il tuo compagno: può unirsi a “'+e(S.coppia)+'”. Puoi giocare anche senza.')+'</p>';
   if(S.capo){h+=config()+via();if(S.altri.length){h+='<h2>Giocatori</h2>';S.altri.forEach(function(x){h+='<div class="via"><span>'+e(x.nome)+'</span><button class="lin" onclick="manda({a:\'rimuovi\',id:'+x.id+'})">Rimuovi</button></div>'})}}
   else h+='<div class="mezzo"><p>'+e(S.guida)+' farà partire il gioco. Tieni d’occhio lo schermo!</p></div>';
-  h+='<button class="lin" onclick="manda({a:\'esci\'})">Cambia coppia</button>';
+  if(!S.singoli)h+='<button class="lin" onclick="manda({a:\'esci\'})">Cambia coppia</button>';
  }else if(S.fase==='finale'){
-  h='<div class="mezzo"><h1>'+(S.posto===1?'Avete vinto!':S.posto+'º posto')+'</h1><div class="num">'+S.punti+'</div><p>punti</p></div>';
-  if(S.capo)h+=via()+'<button class="lin" onclick="manda({a:\'sala\'})">Cambia coppie o impostazioni</button>';
+  h='<div class="mezzo"><h1>'+(S.singoli&&S.pronte===1?'Partita finita!':S.posto===1?(S.singoli?'Hai vinto!':'Avete vinto!'):S.posto+'º posto')+'</h1><div class="num">'+S.punti+'</div><p>punti</p></div>';
+  if(S.capo)h+=via()+'<button class="lin" onclick="manda({a:\'sala\'})">Cambia giocatori o impostazioni</button>';
+ }else if(S.fase==='presenta'){
+  h=mezzo(S.tocca?(S.singoli?'Sei in onda!':'Siete in onda!'):'Si comincia!',S.tocca?(S.singoli?'Saluta il pubblico':'Salutate il pubblico'):'Il conduttore presenta i concorrenti',salta('Salta le presentazioni'));
+ }else if(S.fase==='suspense'){h=mezzo(S.singoli?'E ora…':'E vince…','Guarda lo schermo');
  }else if(S.fase==='esito'){
   h=mezzo(S.delta>0?'+'+S.delta:S.delta<0?'−'+(-S.delta):'Niente punti','Risposta: '+e(S.risposta),guida());
- }else if(S.tipo==='prenota'&&S.fase!=='prenotato'){
+ }else if(S.pulsante&&S.fase!=='prenotato'){
   var no=S.fase==='intro'||S.bloccato;
-  h='<div class="mezzo"><button id="pulsante"'+(no?' disabled':'')+'>'+(S.bloccato?'Fuori gioco':S.fase==='intro'?'Pronti…':'Premi!')+'</button><p style="margin-top:44px">'+(S.bloccato?'Avete già sbagliato questa':'La domanda è sullo schermo')+'</p></div>';
- }else if(S.fase==='intro'){h=mezzo(S.tipo==='stima'?'Stima':'Vero o falso','Guarda lo schermo');
+  h='<div class="mezzo"><button id="pulsante"'+(no?' disabled':'')+'>'+(S.bloccato?'Fuori gioco':S.fase==='intro'?'Pronti…':'Premi!')+'</button><p style="margin-top:44px">'+(S.bloccato?(S.singoli?'Hai già sbagliato questa':'Avete già sbagliato questa'):S.tipo==='suono'?'Ascolta bene!':S.tipo==='prenota'?'La domanda è sullo schermo':'Prima indovini, più punti fai')+'</p></div>'+(S.fase==='intro'&&S.prima?salta('Salta le regole'):'');
+ }else if(S.fase==='intro'){h=mezzo(S.tipo==='stima'?'Stima':'Vero o falso','Guarda lo schermo',S.prima?salta('Salta le regole'):'');
  }else if(S.fase==='prenotato'){
   if(S.tocca){h='<h1>Tocca a te!</h1><div class="opz">';S.opzioni.forEach(function(o,i){h+='<button onclick="opzione('+i+')">'+e(o)+'</button>'});h+='</div>'}
   else h=mezzo('Risponde '+e(S.chi),'Se sbaglia, preparati a premere');
  }else if(S.fatto){h=mezzo(e(S.mia),'Risposta inviata');
  }else if(S.tipo==='verofalso'){h='<button class="vf vero" onclick="vibra(30);manda({a:\'rispondi\',v:true})">Vero</button><button class="vf falso" onclick="vibra(30);manda({a:\'rispondi\',v:false})">Falso</button>';
- }else{h='<h1>La tua stima</h1><p>La domanda è sullo schermo. Conta la media tra te e il tuo compagno.</p><label for="num">'+(S.unita?'In '+e(S.unita):'Numero')+'</label><input id="num" inputmode="decimal" autocomplete="off" maxlength="16" style="font-size:36px" onkeydown="if(event.keyCode===13)stima()"><button class="oro" onclick="stima()">Conferma</button>'}
+ }else{h='<h1>La tua stima</h1><p>La domanda è sullo schermo.'+(S.compagno?' Conta la media tra te e il tuo compagno.':'')+'</p><label for="num">'+(S.unita?'In '+e(S.unita):'Numero')+'</label><input id="num" inputmode="decimal" autocomplete="off" maxlength="16" style="font-size:36px" onkeydown="if(event.keyCode===13)stima()"><button class="oro" onclick="stima()">Conferma</button>'}
  $('v').innerHTML=h;
  var p=$('pulsante');
  if(p&&!p.disabled){var giu=function(v){v.preventDefault();if(p.disabled)return;p.disabled=true;vibra(60);manda({a:'prenota'})};
@@ -125,7 +133,7 @@ function aggiorna(){clearTimeout(timer);if(inCorso){timer=setTimeout(aggiorna,60
   var k=JSON.stringify(S,function(n,v){return n==='resta'||n==='k'?undefined:v});
   if(k!==chiave){chiave=k;
    $('cima').style.display=S.fuori||S.senza_partita?'none':'flex';
-   if(!S.fuori&&!S.senza_partita){$('cima').style.background=S.colore;$('chi').textContent=S.nome+' · '+S.coppia;$('pt').textContent=S.punti}
+   if(!S.fuori&&!S.senza_partita){$('cima').style.background=S.colore;$('chi').textContent=S.nome+(S.singoli?'':' · '+S.coppia);$('pt').textContent=S.punti}
    disegna()}
   timer=setTimeout(aggiorna,S.senza_partita?3000:20)};
  x.send()}

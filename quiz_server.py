@@ -3,7 +3,7 @@
 Schermo (PC o smart TV):  https://<indirizzo>/tv   crea una partita con il suo codice
 Telefoni:                 https://<indirizzo>/     chiede il codice (il QR lo contiene gia')
 """
-import hashlib, json, os, random, secrets, sys, threading, time
+import hashlib, json, os, random, re, secrets, sys, threading, time, zipfile
 from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -15,16 +15,18 @@ ATTESA = 4                                   # secondi: il server risponde subit
 SCADENZA_STANZA = 3600                       # secondi senza TV ne' telefoni
 
 # ---- Regole modificabili ----
-SEC = {"intro": 3.0, "prenota": 20, "rispondi": 8, "verofalso": 12, "stima": 30, "esito": 10}
+SEC = {"benvenuto": 6.5, "presenta": 6.5, "regole": 8, "suspense": 5, "intro": 3.0, "prenota": 20, "rispondi": 8, "verofalso": 12, "stima": 30,
+       "immagine": 24, "suono": 24, "film": 26, "chi": 32, "esito": 10}
 PUNTI_PRENOTA, PENALITA = 100, 50
 PUNTI_STIMA = [150, 75, 40]
 BONUS_CENTRO = 50
 BONUS_INTESA = 50
-MAX_COPPIE = 8
+MAX_COPPIE, MAX_SINGOLI = 8, 10
 
-TIPI = ("prenota", "verofalso", "stima")
+TIPI = ("prenota", "verofalso", "stima", "immagine", "suono", "film", "chi")
+PULSANTE = ("prenota", "immagine", "suono", "film", "chi")   # prove con la prenotazione
 LIVELLI = {"bambini": (1,), "famiglia": (1, 2), "adulti": (2, 3), "tutto": (1, 2, 3)}
-COLORI = ["#FF6B5E", "#4FA3FF", "#3DDC84", "#FFC629", "#C58BFF", "#FF8AD1", "#3FE0E0", "#FF9F45"]
+COLORI = ["#FF6B5E", "#4FA3FF", "#3DDC84", "#FFC629", "#C58BFF", "#FF8AD1", "#3FE0E0", "#FF9F45", "#B8E986", "#D9C7FF"]
 
 
 # ---------------------------------------------------------------- domande
@@ -38,15 +40,49 @@ def carica_domande():
             if not q.get("domanda") or q.get("livello") not in (1, 2, 3):
                 raise ValueError(dove + ": servono 'domanda' e 'livello' (1, 2 o 3)")
             g = q.get("giusta")
-            if tipo == "prenota" and (not isinstance(g, str) or len(q.get("sbagliate", [])) != 3):
+            if tipo in PULSANTE and (not isinstance(g, str) or len(q.get("sbagliate", [])) != 3):
                 raise ValueError(dove + ": serve 'giusta' (testo) e 3 risposte 'sbagliate'")
             if tipo == "verofalso" and not isinstance(g, bool):
                 raise ValueError(dove + ": 'giusta' deve essere true o false")
             if tipo == "stima" and (isinstance(g, bool) or not isinstance(g, (int, float))):
                 raise ValueError(dove + ": 'giusta' deve essere un numero")
+    for q in dati.get("immagine", []) + dati.get("suono", []):
+        if not MEDIA.esiste(q.get("file")):
+            raise ValueError("manca il file " + str(q.get("file")) + " (hai caricato anche media.zip?)")
     return dati
 
 
+# ---------------------------------------------------------------- immagini, suoni e video
+class Media:
+    """Materiale di media.zip. Gli indirizzi sono casuali: non svelano la risposta."""
+    TIPI = {"webp": "image/webp", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+            "gif": "image/gif", "mp3": "audio/mpeg", "m4a": "audio/mp4", "wav": "audio/wav", "ogg": "audio/ogg",
+            "mp4": "video/mp4", "webm": "video/webm"}
+
+    def __init__(self):
+        self.sale, self.indice, self.zip = secrets.token_hex(8), {}, {}
+        p = os.path.join(QUI, "media.zip")
+        if os.path.exists(p):
+            with zipfile.ZipFile(p) as z:
+                self.zip = {n: z.read(n) for n in z.namelist() if not n.endswith("/")}
+
+    def esiste(self, f):
+        return f in self.zip
+
+    def url(self, f):
+        k = hashlib.sha256((self.sale + f).encode()).hexdigest()[:20]
+        self.indice[k] = f
+        return "/m/" + k
+
+    def leggi(self, k):
+        f = self.indice.get(k)
+        if not f:
+            return None, None
+        tipo = self.TIPI.get(f.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+        return self.zip[f], tipo
+
+
+MEDIA = Media()
 def numero(x):
     """12345.5 -> 12.345,5"""
     x = round(float(x), 1)
@@ -147,8 +183,9 @@ class Gioco:
         self.coppie = {}             # id -> dict
         self.prossimo = 1
         self.capo = None
-        self.cfg = {"n": 15, "livello": "famiglia", "tipi": list(TIPI)}
+        self.cfg = {"n": 15, "livello": "famiglia", "tipi": [t for t in TIPI if domande.get(t)], "modo": "coppie"}
         self.pausa = False
+        self.da_presentare, self.presentate, self.spiegate = [], set(), set()
         self.robot, self.umano, self.piano = {}, None, (None, {})
         self.lobby()
 
@@ -180,6 +217,8 @@ class Gioco:
             for t in self.robot:
                 if self.fase == "prenotato":
                     a = 6 if t == self.umano else random.uniform(1.8, 3)
+                elif tipo in PULSANTE and tipo != "prenota":
+                    a = 20 if t == self.umano else random.uniform(7, 20)
                 elif tipo == "prenota":
                     a = 9 if t == self.umano else random.uniform(3.5, 9)
                 elif tipo == "verofalso":
@@ -197,7 +236,7 @@ class Gioco:
                 if self.q["chi"] != t:
                     continue
                 self.rispondi(t, g if random.random() < .65 else random.choice(self.q["d"]["sbagliate"]))
-            elif tipo == "prenota":
+            elif tipo in PULSANTE:
                 self.prenota(t)
             elif tipo == "verofalso":
                 self.rispondi(t, g if random.random() < .7 else not g)
@@ -239,29 +278,55 @@ class Gioco:
         if not nome:
             raise Errore("Scrivi il tuo nome")
         cid = d.get("coppia")
+        if not self.giocatori and d.get("modo") in ("coppie", "singoli"):
+            self.cfg["modo"] = d["modo"]
+        singoli = self.cfg["modo"] == "singoli"
+        if singoli:
+            cid = None
         if cid:
             if cid not in self.coppie:
                 raise Errore("Questa coppia non c'è più")
             if len(self.membri(cid)) >= 2:
                 raise Errore("Questa coppia è già completa")
         else:
-            nc = " ".join(str(d.get("nome_coppia", "")).split())[:18]
+            nc = nome if singoli else " ".join(str(d.get("nome_coppia", "")).split())[:18]
             if not nc:
                 raise Errore("Scrivi il nome della coppia")
             if any(c["nome"].lower() == nc.lower() for c in self.coppie.values()):
-                raise Errore("Nome già preso: scegli la coppia dall'elenco o cambia nome")
-            if len(self.coppie) >= MAX_COPPIE:
-                raise Errore("Ci sono già %d coppie" % MAX_COPPIE)
-            usati = {c["colore"] for c in self.coppie.values()}
-            cid = self._id()
-            self.coppie[cid] = {"id": cid, "nome": nc, "punti": 0, "delta": 0, "intese": 0,
-                                "colore": next(c for c in COLORI if c not in usati)}
+                raise Errore("Nome già preso: scegline un altro" if singoli else "Nome già preso: scegli la coppia dall'elenco o cambia nome")
+            massimo = MAX_SINGOLI if singoli else MAX_COPPIE
+            if len(self.coppie) >= massimo:
+                raise Errore("Ci sono già %d %s" % (massimo, "giocatori" if singoli else "coppie"))
+            cid = self.nuova_squadra(nc)
         tok = secrets.token_urlsafe(16)
         self.giocatori[tok] = {"id": self._id(), "nome": nome, "coppia": cid,
                                "visto": time.monotonic(), "prenotate": 0}
         if not self.capo:
             self.capo = tok
         return {"token": tok}
+
+    def nuova_squadra(self, nome):
+        usati = {c["colore"] for c in self.coppie.values()}
+        cid = self._id()
+        self.coppie[cid] = {"id": cid, "nome": nome, "punti": 0, "delta": 0, "intese": 0,
+                            "colore": next(c for c in COLORI if c not in usati)}
+        return cid
+
+    def cambia_modo(self, modo):
+        if modo == "singoli" and self.cfg["modo"] != modo:
+            if len(self.giocatori) > MAX_SINGOLI:
+                raise Errore("Da soli si gioca al massimo in %d" % MAX_SINGOLI)
+            viste, nomi = set(), set()
+            for g in self.giocatori.values():       # ognuno diventa una squadra con il suo nome
+                if g["coppia"] in viste:
+                    g["coppia"] = self.nuova_squadra(g["nome"])
+                viste.add(g["coppia"])
+                n, k = g["nome"], 2
+                while n.lower() in nomi:
+                    n, k = "%s %d" % (g["nome"], k), k + 1
+                nomi.add(n.lower())
+                self.coppie[g["coppia"]]["nome"] = n
+        self.cfg["modo"] = modo
 
     def togli(self, tok):
         self.giocatori.pop(tok, None)
@@ -275,8 +340,11 @@ class Gioco:
             self.sbagliata()                  # se ne va chi doveva rispondere: nessuna penalita'
 
     # -- partita
+    def minimo(self):
+        return 1 if self.cfg["modo"] == "singoli" else 2
+
     def inizia(self):
-        if len(self.attive()) < 2:
+        if len(self.attive()) < self.minimo():
             raise Errore("Servono almeno 2 coppie")
         self.pulisci()
         for c in self.coppie.values():
@@ -301,15 +369,31 @@ class Gioco:
                     self.scaletta.append((t, mazzi[t].pop(0)))
         if not self.scaletta:
             raise Errore("Nessuna domanda per queste impostazioni")
-        self.i, self.pausa = -1, False
-        self.avanti()
+        self.i, self.pausa, self.q = -1, False, None
+        self.spiegate = set()
+        if set(self.coppie) == self.presentate:      # rivincita: niente presentazioni
+            return self.avanti()
+        self.presentate = set(self.coppie)
+        self.da_presentare = [None] + list(self.coppie)   # None = saluto iniziale
+        self.fase = "presenta"
+        self.scade(SEC["benvenuto"])
+
+    def prossima_coppia(self):
+        self.da_presentare.pop(0)
+        while self.da_presentare and self.da_presentare[0] not in self.attive():
+            self.da_presentare.pop(0)
+        if self.da_presentare:
+            self.scade(SEC["presenta"])
+        else:
+            self.avanti()
 
     def avanti(self):
         self.i += 1
         for c in self.coppie.values():
             c["delta"] = 0
         if self.i >= len(self.scaletta):
-            self.fase, self.fine, self.q = "finale", None, None
+            self.fase, self.q = "suspense", None
+            self.scade(SEC["suspense"])
             return
         t, k = self.scaletta[self.i]
         if len(self.usate[t]) >= len(self.domande[t]) - 1:
@@ -318,12 +402,29 @@ class Gioco:
         d = self.domande[t][k]
         self.q = {"tipo": t, "d": d, "risposte": {}, "bloccate": [], "chi": None, "resto": 0,
                   "righe": [], "vincitore": None}
-        if t == "prenota":
+        if t in PULSANTE:
             op = [d["giusta"]] + list(d["sbagliate"])
             random.shuffle(op)
             self.q["opzioni"] = op
+        self.q["media"] = self.prepara_media(d)
         self.fase = "intro"
-        self.scade(SEC["intro"])
+        self.q["prima"] = t not in self.spiegate          # la prima volta il conduttore spiega le regole
+        self.spiegate.add(t)
+        self.scade(SEC["regole"] if self.q["prima"] else SEC["intro"])
+
+    @staticmethod
+    def prepara_media(d):
+        m = {}
+        if d.get("file"):
+            g = ("suono" if d["file"].startswith("suoni/") else "foto")
+            m = {"g": g, "u": MEDIA.url(d["file"])}
+            if g == "foto":
+                m["e"] = d.get("effetto") or random.choice(("sfocata", "puzzle", "zoom"))
+                m["s"] = random.randrange(10 ** 6)
+        if d.get("figura"): m["fig"] = MEDIA.url(d["figura"])
+        if d.get("figure"): m["figure"] = [MEDIA.url(f) for f in d["figure"]]
+        if d.get("indizi"): m["indizi"] = d["indizi"]
+        return m
 
     @property
     def molt(self):
@@ -342,7 +443,7 @@ class Gioco:
 
     def prenota(self, tok):
         g = self.giocatori[tok]
-        if self.fase != "domanda" or self.q["tipo"] != "prenota" or g["coppia"] in self.q["bloccate"]:
+        if self.fase != "domanda" or self.q["tipo"] not in PULSANTE or g["coppia"] in self.q["bloccate"]:
             return
         self.q["resto"] = self.fine - time.monotonic()
         self.q["chi"] = tok
@@ -366,14 +467,18 @@ class Gioco:
             if q["chi"] != tok or val not in q["opzioni"]:
                 return
             if val == q["d"]["giusta"]:
-                self.dai(g["coppia"], PUNTI_PRENOTA * self.molt)
+                p = PUNTI_PRENOTA
+                if q["tipo"] != "prenota":          # prima si indovina, piu' punti si fanno
+                    f = q["resto"] / SEC[q["tipo"]]
+                    p = 150 if f > .66 else 100 if f > .33 else 50
+                self.dai(g["coppia"], p * self.molt)
                 g["prenotate"] += 1
                 q["vincitore"] = tok
                 self.esito()
             else:
                 self.sbagliata()
             return
-        if self.fase != "domanda" or q["tipo"] == "prenota" or tok in q["risposte"]:
+        if self.fase != "domanda" or q["tipo"] in PULSANTE or tok in q["risposte"]:
             return
         if q["tipo"] == "verofalso":
             if not isinstance(val, bool):
@@ -401,7 +506,7 @@ class Gioco:
                     if t in q["risposte"] and q["risposte"][t][0] == ok:
                         giuste += 1
                         p += 50 + round(q["risposte"][t][1] * 5) * 10
-                if len(toks) == 1:
+                if len(toks) == 1 and self.cfg["modo"] == "coppie":
                     p *= 2                    # chi gioca da solo vale per due
                 elif giuste == 2:
                     p += BONUS_INTESA
@@ -416,7 +521,14 @@ class Gioco:
                     media = round(sum(v) / len(v), 1)
                     righe.append({"cid": cid, "media": media, "valori": v, "dist": abs(media - ok)})
             righe.sort(key=lambda r: r["dist"])
+            solo = len(self.attive()) == 1
             for r in righe:
+                if solo:                            # partita in solitaria: conta quanto ci si avvicina
+                    if q["d"].get("anno"): s = 0 if r["dist"] <= 2 else 1 if r["dist"] <= 10 else 2 if r["dist"] <= 25 else 3
+                    else: s = next((i for i, x in enumerate((.05, .15, .3)) if r["dist"] <= x * max(ok, 1)), 3)
+                    r["primo"] = s == 0
+                    if s < 3: self.dai(r["cid"], (PUNTI_STIMA[s] + (BONUS_CENTRO if r["dist"] == 0 else 0)) * self.molt)
+                    continue
                 pos = sum(1 for x in righe if x["dist"] < r["dist"])
                 r["primo"] = pos == 0
                 # con piu' coppie in gara l'ultimo posto non prende punti
@@ -433,15 +545,19 @@ class Gioco:
             vivo = next((t for t, g in self.giocatori.items() if self.online(g)), None)
             if vivo:
                 self.capo = vivo
-        if self.fase == "domanda" and self.q["tipo"] != "prenota":
+        if self.fase == "domanda" and self.q["tipo"] not in PULSANTE:
             self.forse_chiudi()
         if self.fine is None or time.monotonic() < self.fine:
             return
-        if self.fase == "intro":
+        if self.fase == "presenta":
+            self.prossima_coppia()
+        elif self.fase == "suspense":
+            self.fase, self.fine = "finale", None
+        elif self.fase == "intro":
             self.fase = "domanda"
             self.scade(SEC[self.q["tipo"]])
         elif self.fase == "domanda":
-            self.esito() if self.q["tipo"] == "prenota" else self.chiudi()
+            self.esito() if self.q["tipo"] in PULSANTE else self.chiudi()
         elif self.fase == "prenotato":
             self.sbagliata()
         elif self.fase == "esito" and not self.pausa:
@@ -474,10 +590,15 @@ class Gioco:
             if d.get("n") in (10, 15, 20, 30): self.cfg["n"] = d["n"]
             if d.get("livello") in LIVELLI: self.cfg["livello"] = d["livello"]
             if isinstance(d.get("tipi"), list):
-                t = [x for x in TIPI if x in d["tipi"]]
+                t = [x for x in TIPI if x in d["tipi"] and self.domande.get(x)]
                 if t: self.cfg["tipi"] = t
+            if d.get("modo") in ("coppie", "singoli") and self.fase == "lobby": self.cambia_modo(d["modo"])
         elif a == "inizia" and self.fase in ("lobby", "finale"):
             self.inizia()
+        elif a == "salta" and self.fase == "presenta":
+            self.avanti()
+        elif a == "salta" and self.fase == "intro":
+            self.scade(0)
         elif a == "avanti" and self.fase == "esito":
             self.pausa = False
             self.avanti()
@@ -497,11 +618,12 @@ class Gioco:
 
     # -- cosa vede ciascuno
     def comune(self):
-        s = {"fase": self.fase, "resta": 0, "durata": self.durata, "pausa": self.pausa}
+        s = {"fase": self.fase, "resta": 0, "durata": self.durata, "pausa": self.pausa, "singoli": self.cfg["modo"] == "singoli"}
         if self.fine is not None:
             s["resta"] = max(0, int((self.fine - time.monotonic()) * 1000))
         if self.q:
-            s.update(tipo=self.q["tipo"], num=self.i + 1, tot=len(self.scaletta), doppia=self.molt == 2)
+            s.update(tipo=self.q["tipo"], num=self.i + 1, tot=len(self.scaletta), doppia=self.molt == 2,
+                     pulsante=self.q["tipo"] in PULSANTE)
         return s
 
     def risposta_testo(self):
@@ -524,9 +646,18 @@ class Gioco:
         } for c in self.coppie.values()]
         capo = self.giocatori.get(self.capo)
         s["capo"] = capo["nome"] if capo else None
+        if self.fase == "presenta":
+            s["presenta"], s["mancano"] = self.da_presentare[0], self.da_presentare[1:]
+        if q:
+            s["prima"], s["totale"] = q["prima"], SEC[q["tipo"]]
+            m = q["media"]
+            if self.fase == "intro":
+                s["precarica"] = [m.get("g"), [x for x in [m.get("u"), m.get("fig")] + m.get("figure", []) if x]]
+            elif m:
+                s["media"] = {k: v for k, v in m.items() if k != "fig" or self.fase == "esito"}
         if q and self.fase != "intro":
             s["domanda"] = q["d"]["domanda"]
-            if q["tipo"] == "prenota" and (self.fase == "prenotato" or q["bloccate"]) and self.fase != "esito":
+            if q["tipo"] in PULSANTE and (self.fase == "prenotato" or q["bloccate"]) and self.fase != "esito":
                 s["opzioni"] = q["opzioni"]
             if q["chi"] in self.giocatori:
                 g = self.giocatori[q["chi"]]
@@ -553,7 +684,7 @@ class Gioco:
         g = self.giocatori.get(tok)
         s = self.comune()
         if not g:
-            return {"fuori": True, "fase": self.fase, "resta": 0, "coppie": [
+            return {"fuori": True, "fase": self.fase, "resta": 0, "vuota": not self.giocatori, "singoli": self.cfg["modo"] == "singoli", "coppie": [
                 {"id": c["id"], "nome": c["nome"], "colore": c["colore"], "membri": [m["nome"] for m in self.membri(c["id"])]}
                 for c in self.coppie.values()]}
         g["visto"] = time.monotonic()
@@ -562,13 +693,18 @@ class Gioco:
         s["compagno"] = next((m["nome"] for m in self.membri(c["id"]) if m is not g), None)
         if self.fase in ("lobby", "finale"):
             s["cfg"] = self.cfg
-            s["pronte"] = len(self.attive())
+            s["pronte"], s["minimo"] = len(self.attive()), self.minimo()
+            s["tipi"] = [t for t in TIPI if self.domande.get(t)]
             guida = self.giocatori.get(self.capo)
             s["guida"] = guida["nome"] if guida else ""
             if s["capo"] and self.fase == "lobby":
                 s["altri"] = [{"id": x["id"], "nome": x["nome"]} for t, x in self.giocatori.items() if t != tok]
             if self.fase == "finale":
                 s["posto"] = 1 + sum(1 for x in self.coppie.values() if x["punti"] > c["punti"])
+        elif self.fase == "presenta":
+            s["tocca"] = self.da_presentare[0] == c["id"]
+        elif self.fase == "intro":
+            s["prima"] = q["prima"]
         elif self.fase in ("domanda", "prenotato"):
             s["bloccato"] = c["id"] in q["bloccate"]
             s["fatto"] = tok in q["risposte"]
@@ -666,6 +802,28 @@ class Web(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(corpo)
 
+    def file(self, corpo, tipo):
+        """Invia un file, anche a pezzi: molti browser lo pretendono per i video."""
+        n, m = len(corpo), re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range", ""))
+        a, b = 0, n - 1
+        if m and (m[1] or m[2]):
+            a = int(m[1]) if m[1] else max(0, n - int(m[2]))
+            b = min(n - 1, int(m[2])) if m[1] and m[2] else n - 1
+            if a > b:
+                m, a, b = None, 0, n - 1
+        else:
+            m = None
+        self.send_response(206 if m else 200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(b - a + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "private, max-age=86400")
+        if m: self.send_header("Content-Range", "bytes %d-%d/%d" % (a, b, n))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corpo[a:b + 1])
+
     def base(self):
         """Indirizzo pubblico del sito, da mettere nel QR."""
         b = os.environ.get("RENDER_EXTERNAL_URL")
@@ -695,6 +853,9 @@ class Web(BaseHTTPRequestHandler):
         p = u.path
         if p == "/salute":
             return self.manda({"ok": True})
+        if p.startswith("/m/"):
+            corpo, tipo = MEDIA.leggi(p[3:])
+            return self.file(corpo, tipo) if corpo else self.manda({"errore": "File inesistente"}, stato=404)
         pagine = {"/": "telefono.html", "/tv": "tv.html", "/demo": "demo.html"}
         if p in pagine:
             with open(os.path.join(QUI, "web", pagine[p]), "rb") as f:
