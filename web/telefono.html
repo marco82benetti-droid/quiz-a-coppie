@@ -66,13 +66,13 @@ function elencoCoppie(){var h='',lib=S.singoli?[]:S.coppie.filter(function(c){re
  lib.forEach(function(c){h+='<button class="cop" onclick="entra('+c.id+')"><i style="background:'+c.colore+'"></i><span>'+e(c.nome)+'<small>con '+e(c.membri[0]||'nessuno')+'</small></span></button>'});
  return h}
 function config(){var c=S.cfg;function g(t,k,o){return '<h2>'+t+'</h2><div class="scelte">'+o.map(function(x){
-  var si=k==='tipi'?c.tipi.indexOf(x[0])>=0:c[k]===x[0];
+  var si=k==='tipi'?c.tipi.indexOf(x[0])>=0:k==='tutorial'?c.tutorial===(x[0]==='si'):c[k]===x[0];
   return '<button aria-pressed="'+si+'" class="'+(si?'si':'')+'" onclick="scegli(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'}
- return (S.fase==='lobby'?g('Come si gioca','modo',[['coppie','In coppia'],['singoli','Da soli']]):'')+g('Livello','livello',[['bambini','Bambini'],['famiglia','Famiglia'],['adulti','Ragazzi e adulti'],['tutto','Tutto misto']])+
+ return (S.fase==='lobby'?g('Come si gioca','modo',[['coppie','In coppia'],['singoli','Da soli']]):'')+g('Spiega le regole prima di iniziare','tutorial',[['si','Sì'],['no','No']])+g('Livello','livello',[['bambini','Bambini'],['famiglia','Famiglia'],['adulti','Ragazzi e adulti'],['tutto','Tutto misto']])+
   g('Domande','n',[[10,'10'],[15,'15'],[20,'20'],[30,'30']])+
   g('Prove','tipi',S.tipi.map(function(t){return [t,PROVE[t]]}))}
 function scegli(k,v){var d={a:'config'};
- if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;else if(k==='modo')d.modo=v;
+ if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;else if(k==='modo')d.modo=v;else if(k==='tutorial')d.tutorial=v==='si';
  else{var t=S.cfg.tipi.slice(),i=t.indexOf(v);if(i>=0)t.splice(i,1);else t.push(v);if(!t.length)return errore('Lascia almeno una prova');d.tipi=t}
  manda(d)}
 var PROVE={prenota:'Prenota!',verofalso:'Vero o falso',stima:'Stima',immagine:'Immagine misteriosa',suono:'Che suono è?',film:'Indovina il film',chi:'Chi sono?'};
@@ -102,6 +102,8 @@ function disegna(){
  }else if(S.fase==='finale'){
   h='<div class="mezzo"><h1>'+(S.singoli&&S.pronte===1?'Partita finita!':S.posto===1?(S.singoli?'Hai vinto!':'Avete vinto!'):S.posto+'º posto')+'</h1><div class="num">'+S.punti+'</div><p>punti</p></div>';
   if(S.capo)h+=via()+'<button class="lin" onclick="manda({a:\'sala\'})">Cambia giocatori o impostazioni</button>';
+ }else if(S.fase==='tutorial'){
+  h=mezzo('Guarda lo schermo',e(S.titolo)+' · '+(S.si+1)+' di '+S.sn,S.capo?'<button class="oro" onclick="manda({a:\'avanti\'})">Avanti</button>'+salta('Salta le regole'):'');
  }else if(S.fase==='presenta'){
   h=mezzo(S.tocca?(S.singoli?'Sei in onda!':'Siete in onda!'):'Si comincia!',S.tocca?(S.singoli?'Saluta il pubblico':'Salutate il pubblico'):'Il conduttore presenta i concorrenti',salta('Salta le presentazioni'));
  }else if(S.fase==='suspense'){h=mezzo(S.singoli?'E ora…':'E vince…','Guarda lo schermo');

@@ -183,7 +183,7 @@ class Gioco:
         self.coppie = {}             # id -> dict
         self.prossimo = 1
         self.capo = None
-        self.cfg = {"n": 15, "livello": "famiglia", "tipi": [t for t in TIPI if domande.get(t)], "modo": "coppie"}
+        self.cfg = {"n": 15, "livello": "famiglia", "tipi": [t for t in TIPI if domande.get(t)], "modo": "coppie", "tutorial": True}
         self.pausa = False
         self.da_presentare, self.presentate, self.spiegate = [], set(), set()
         self.robot, self.umano, self.piano = {}, None, (None, {})
@@ -199,7 +199,7 @@ class Gioco:
                 cid = self.giocatori[t]["coppia"]
                 self.robot[t] = True
                 self.umano = self.umano or t
-        self.cfg["n"] = 10
+        self.cfg["n"], self.cfg["tutorial"] = 10, False
         self.inizia()
         return self.umano
 
@@ -371,6 +371,18 @@ class Gioco:
             raise Errore("Nessuna domanda per queste impostazioni")
         self.i, self.pausa, self.q = -1, False, None
         self.spiegate = set()
+        if self.cfg["tutorial"]:
+            self.slide, self.si = slide_tutorial(self), 0
+            self.fase = "tutorial"
+            return self.scade(self.slide[0]["sec"])
+        self.presenta_tutti()
+
+    def fine_tutorial(self):
+        self.cfg["tutorial"] = False                 # le regole sono spiegate: nella rivincita non si ripetono
+        self.spiegate = set(self.cfg["tipi"])
+        self.presenta_tutti()
+
+    def presenta_tutti(self):
         if set(self.coppie) == self.presentate:      # rivincita: niente presentazioni
             return self.avanti()
         self.presentate = set(self.coppie)
@@ -549,7 +561,13 @@ class Gioco:
             self.forse_chiudi()
         if self.fine is None or time.monotonic() < self.fine:
             return
-        if self.fase == "presenta":
+        if self.fase == "tutorial":
+            self.si += 1
+            if self.si < len(self.slide):
+                self.scade(self.slide[self.si]["sec"])
+            else:
+                self.fine_tutorial()
+        elif self.fase == "presenta":
             self.prossima_coppia()
         elif self.fase == "suspense":
             self.fase, self.fine = "finale", None
@@ -592,9 +610,14 @@ class Gioco:
             if isinstance(d.get("tipi"), list):
                 t = [x for x in TIPI if x in d["tipi"] and self.domande.get(x)]
                 if t: self.cfg["tipi"] = t
+            if isinstance(d.get("tutorial"), bool): self.cfg["tutorial"] = d["tutorial"]
             if d.get("modo") in ("coppie", "singoli") and self.fase == "lobby": self.cambia_modo(d["modo"])
         elif a == "inizia" and self.fase in ("lobby", "finale"):
             self.inizia()
+        elif a == "salta" and self.fase == "tutorial":
+            self.fine_tutorial()
+        elif a == "avanti" and self.fase == "tutorial":
+            self.scade(0)
         elif a == "salta" and self.fase == "presenta":
             self.avanti()
         elif a == "salta" and self.fase == "intro":
@@ -646,6 +669,8 @@ class Gioco:
         } for c in self.coppie.values()]
         capo = self.giocatori.get(self.capo)
         s["capo"] = capo["nome"] if capo else None
+        if self.fase == "tutorial":
+            s["slide"], s["si"], s["sn"] = self.slide[self.si], self.si, len(self.slide)
         if self.fase == "presenta":
             s["presenta"], s["mancano"] = self.da_presentare[0], self.da_presentare[1:]
         if q:
@@ -701,6 +726,8 @@ class Gioco:
                 s["altri"] = [{"id": x["id"], "nome": x["nome"]} for t, x in self.giocatori.items() if t != tok]
             if self.fase == "finale":
                 s["posto"] = 1 + sum(1 for x in self.coppie.values() if x["punti"] > c["punti"])
+        elif self.fase == "tutorial":
+            s["titolo"], s["si"], s["sn"] = self.slide[self.si]["titolo"], self.si, len(self.slide)
         elif self.fase == "presenta":
             s["tocca"] = self.da_presentare[0] == c["id"]
         elif self.fase == "intro":
@@ -721,6 +748,70 @@ class Gioco:
             s["delta"], s["risposta"] = c["delta"], self.risposta_testo()
         return s
 
+
+
+# ---------------------------------------------------------------- tutorial
+TESTI_PROVE = {
+    "prenota": ("Prenota!", "1f534", ["Leggete la domanda sullo schermo.",
+        "Il primo che preme il pulsante rosso sceglie tra quattro risposte.",
+        "Giusta: +100 punti. Sbagliata: −50, e possono provarci gli altri."]),
+    "verofalso": ("Vero o falso", "2705", ["Rispondono tutti, ognuno dal proprio telefono.",
+        "Da 50 a 100 punti: più siete veloci, più punti fate."]),
+    "stima": ("Stima", "1f522", ["Scrivete un numero sul telefono.",
+        "Chi si avvicina di più prende 150 punti, il secondo 75, il terzo 40.",
+        "Numero esatto: +50 di bonus!"]),
+    "immagine": ("Immagine misteriosa", "1f5bc-fe0f", ["Un'immagine nascosta si svela piano piano: sfocata, a puzzle o ingrandita.",
+        "Premete il pulsante appena la riconoscete e scegliete la risposta."]),
+    "suono": ("Che suono è?", "1f50a", ["Dalla TV esce il verso di un animale o un rumore.",
+        "Premete il pulsante appena lo riconoscete e scegliete la risposta."]),
+    "film": ("Indovina il film", "1f3ac", ["Tre figure nascondono il titolo di un film.",
+        "Premete il pulsante appena lo indovinate e scegliete la risposta."]),
+    "chi": ("Chi sono?", "1f575-fe0f", ["Un personaggio famoso si racconta, un indizio alla volta.",
+        "Gli indizi sono sempre più facili: premete il pulsante appena lo riconoscete."]),
+}
+VELOCI = "Prima indovinate, più punti: 150, 100 o 50. Sbagliata: −50."
+
+
+def slide_tutorial(g):
+    coppie, n = g.cfg["modo"] == "coppie", len(g.attive())
+    guida = g.giocatori.get(g.capo, {}).get("nome", "Chi guida")
+    s = [("Benvenuti a Quiz a coppie!", "1f4fa", ["La TV è lo studio: qui vedete domande, risposte e classifica.",
+          "Il telefono è il vostro pulsante: da lì prenotate e rispondete.",
+          "Tenete la pagina del gioco aperta sul telefono fino alla fine."])]
+    if coppie:
+        s.append(("Si gioca in coppia", "1f465", ["Ogni squadra è formata da due giocatori, ognuno con il proprio telefono.",
+                  "I punti vanno alla squadra: vince la coppia con più punti.",
+                  "Chi è senza compagno gioca per la squadra da solo."]))
+    elif n > 1:
+        s.append(("Ognuno per sé", "1f9cd", ["Ogni giocatore usa il proprio telefono e ha il suo punteggio.",
+                  "Nessuna squadra: vince chi alla fine ha più punti."]))
+    else:
+        s.append(("Sfida in solitaria", "1f3af", ["Giochi da solo contro il quiz.",
+                  "Cerca di fare più punti possibile e batti il tuo record!"]))
+    for t in g.cfg["tipi"]:
+        if t not in TESTI_PROVE:
+            continue
+        tit, ic, righe = TESTI_PROVE[t]
+        righe = list(righe)
+        if t in PULSANTE and t != "prenota":
+            righe.append(VELOCI)
+        if coppie and t in PULSANTE:
+            righe.insert(2 if t == "prenota" else 1, "Basta che prema uno dei due: risponde per tutta la coppia.")
+        if coppie and t == "verofalso":
+            righe.append("Se indovinate tutti e due: +50 di bonus intesa!")
+        if coppie and t == "stima":
+            righe.insert(1, "Per la coppia conta la media dei due numeri.")
+        if not coppie and n == 1 and t == "stima":
+            righe[1:] = ["Più ti avvicini, più punti fai: fino a 150, più 50 se è esatto."]
+        s.append((tit, ic, righe))
+    s.append(("Punti e classifica", "1f3c6", ["Le prove si alternano fino all'ultima domanda: %d in tutto." % len(g.scaletta),
+              "L'ultima domanda vale doppio!",
+              "Alla fine: classifica, premio per il dito più veloce" + (" e per la coppia più in sintonia." if coppie else ".")]))
+    s.append(("Comandi e uscita", "1f44b", ["%s guida la partita: dal telefono può andare avanti, mettere in pausa o terminare." % guida,
+              "Per uscire si tocca Esci in alto sul telefono, due volte.",
+              "Pronti? Buon divertimento!"]))
+    return [{"titolo": a, "fig": MEDIA.url("figure/%s.webp" % b) if MEDIA.esiste("figure/%s.webp" % b) else None, "righe": c,
+             "sec": max(7.0, 1.5 + 0.38 * len(" ".join([a] + c).split()))} for a, b, c in s]
 
 # ---------------------------------------------------------------- partite
 class Stanze:

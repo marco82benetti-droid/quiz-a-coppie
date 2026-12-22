@@ -53,6 +53,13 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;
 .stretto .onde{height:20vh}.stretto .onde b{width:.8vw;margin:0 .25vw}
 .indizi{list-style:none;width:100%}.indizi li{font-size:4vh;font-weight:700;line-height:1.2;padding:1.1vh 1.2vw;margin-bottom:1.1vh;background:#291B6B;border-left:.8vh solid #FFC629;border-radius:.8vh;animation:entra .5s}
 .stretto .indizi{flex:1.35}.stretto .indizi li{font-size:3vh;padding:.8vh 1vw}
+/* --- tutorial --- */
+.tut{display:flex;align-items:center;flex:1;min-height:0}
+.tut img{height:24vh;width:24vh;flex:none;margin-right:3vw;animation:entra .6s cubic-bezier(.2,1.3,.5,1)}
+.tut h1{font-size:7.4vh;color:#FFC629;margin-bottom:2.4vh}
+.tut ul{list-style:none}.tut li{font-size:3.7vh;font-weight:600;line-height:1.25;padding-left:4.2vh;position:relative;margin-bottom:1.5vh;animation:entra .5s both}
+.tut li:before{content:"";position:absolute;left:0;top:1.1vh;width:2vh;height:2vh;border-radius:50%;background:#FFC629}
+.pallini{text-align:center;margin-top:1vh}.pallini i{display:inline-block;width:1.4vh;height:1.4vh;border-radius:50%;background:#4A3A96;margin:0 .5vh}.pallini i.si{background:#FFC629;width:3.4vh;border-radius:1vh}
 /* --- sala d'attesa --- */
 .sala{display:flex;flex:1;min-height:0;margin-top:2.5vh}
 .sala .sx{width:31vh;margin-right:2.5vw;flex:none}.sala .dx{flex:1;min-width:0}
@@ -107,7 +114,7 @@ body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;
 .palco .av.via{opacity:1}.palco .av{height:31vh;width:24.8vh;margin:0 .5vw}
 .targa{background:#150B3B;border:.7vh solid #FFC629;border-radius:2.4vh;padding:1.6vh 3vw;margin-top:-1.2vh;position:relative;max-width:64vw}
 .targa h1{font-size:8vh;color:#FFC629}.targa h1.lunga{font-size:6vh}.targa p{font-size:4vh;font-weight:700;margin-top:.6vh}
-body.finale #scena{bottom:4vh;width:70vw}body.finale #leggii,body.finale #barra,body.suspense #barra,body.lobby #leggii,body.lobby #barra,body.presenta #barra,body.suspense #leggii{display:none}
+body.finale #scena{bottom:4vh;width:70vw}body.tutorial #leggii,body.finale #leggii,body.finale #barra,body.suspense #barra,body.lobby #leggii,body.lobby #barra,body.presenta #barra,body.suspense #leggii{display:none}
 body.lobby #scena{bottom:8vh}body.lobby #cond,body.finale #cond,body.suspense #cond{bottom:4vh}
 body.lobby #fumetto,body.finale #fumetto,body.suspense #fumetto{bottom:61vh}
 .fin{display:flex;height:100%;align-items:flex-end}
@@ -230,6 +237,8 @@ function disegna(){
   for(i=0;i<S.coppie.length;i++){c=S.coppie[i];
    h+='<div class="cx"><div style="white-space:nowrap">'+duo(c).replace(/class="av/g,'style="height:6.6vh;width:5.3vh" class="av')+'</div><div class="t"><b style="color:'+c.colore+'">'+e(c.nome)+'</b><span>'+(S.singoli?'':e(nomi(c))+(c.membri.length<2?' cerca compagno':''))+'</span></div></div>'}
   h+='</div></div></div>'+(audio?'':'<button id="attiva" onclick="sveglia()">Attiva audio e schermo intero</button>')+'</div>';
+ }else if(S.fase==='tutorial'){
+  var sl=S.slide;h='<div class="tab"><div class="testa"><span>Come si gioca</span><span>'+(S.si+1)+' di '+S.sn+'</span></div><div class="tut">'+(sl.fig?'<img alt="" src="'+sl.fig+'">':'')+'<div><h1>'+e(sl.titolo)+'</h1><ul>'+sl.righe.map(function(r,i){return '<li style="animation-delay:'+(.3+i*.5)+'s">'+e(r)+'</li>'}).join('')+'</ul></div></div><div class="pallini">'+new Array(S.sn+1).join('.').split('').map(function(x,i){return '<i class="'+(i===S.si?'si':'')+'"></i>'}).join('')+'</div></div>';
  }else if(S.fase==='presenta'){
   if(S.presenta==null)h='<div class="palco"><div class="targa"><h1 style="font-size:15vh">Quiz<br>a coppie</h1></div></div>';
   else{c=coppia(S.presenta);h='<div class="palco"><div>'+duo(c,'su')+'</div><div class="targa" style="border-color:'+c.colore+'"><h1 class="'+cls(c.nome,14)+'" style="color:'+c.colore+'">'+e(c.nome)+'</h1>'+(S.singoli?'':'<p>'+e(nomi(c))+'</p>')+'</div></div>'}
@@ -348,7 +357,7 @@ function dici(fumetto,parlato,muto){
 try{speechSynthesis.getVoices()}catch(z){}
 function plurale(){return scegli(['Benvenuti!','Fatevi sentire!','Che grinta!','Attenzione a loro!'])}
 function regia(){
- var p=primaV,f=S.fase,passo=[f,S.num,S.presenta,S.coppie.filter(function(c){return c.bloccata}).length,f==='lobby'?S.coppie.length:0].join('|');
+ var p=primaV,f=S.fase,passo=[f,S.num,S.si,S.presenta,S.coppie.filter(function(c){return c.bloccata}).length,f==='lobby'?S.coppie.length:0].join('|');
  if(p&&p.passo===passo)return;
  var bl=S.coppie.filter(function(c){return c.bloccata}).length,c,v;
  if(f!=='finale')fermaFuochi();suonoMedia();if(f==='intro'&&S.precarica)precarica();
@@ -356,6 +365,9 @@ function regia(){
   c=S.coppie[S.coppie.length-1];
   if(p&&p.fase==='lobby'&&S.coppie.length>p.n)dici('Benvenuti, '+c.nome+'!');
   else dici(S.coppie.length?'Chi si unisce ancora?':'Benvenuti! Prendete il telefono e inquadrate il codice.');
+ }else if(f==='tutorial'){
+  if(S.si===0)sigla();else nota(660,0,.12);
+  dici(S.slide.titolo,S.slide.titolo+'. '+S.slide.righe.join(' '));
  }else if(f==='presenta'){
   if(S.presenta==null){sigla();dici('Benvenuti a Quiz a coppie! Conosciamo i concorrenti di stasera.','Signore e signori, benvenuti a Quiz a coppie! Conosciamo i concorrenti di stasera.')}
   else{c=coppia(S.presenta);applausi(3.5,.5);
