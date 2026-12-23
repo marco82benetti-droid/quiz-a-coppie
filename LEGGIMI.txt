@@ -1,0 +1,39 @@
+QUIZ A COPPIE • MINIATURE | GITHUB E RENDER
+
+1. Estrai lo ZIP sul PC. Lascia media.zip compresso.
+2. Nella radice del repository GitHub del quiz, dove si trova quiz_server.py,
+   carica il contenuto estratto, inclusa la cartella web, mantenendo i nomi
+   e le sottocartelle. Non caricare il solo archivio o una cartella esterna.
+   Conferma le modifiche sul ramo collegato a Render. Se hai modificato
+   domande.json o media.zip dopo la versione allegata, conserva le tue copie.
+3. Il servizio Render esistente usa questi comandi
+   Build   pip install -r requirements.txt
+   Start   python quiz_server.py
+   Se il deploy automatico è disabilitato, distribuisci l'ultimo commit.
+   Non occorre creare un secondo servizio. Il riavvio azzera le partite.
+4. Controlla che nei log compaia “Voce italiana pronta”.
+   Sul tuo indirizzo Render apri /demo per la prova, /tv per la TV e /
+   sui telefoni. Usa il QR della TV. Il primo telefono conduce la partita.
+5. Con il telecomando premi OK su Attiva audio e schermo intero.
+   Dal menu prova il verso del cane e la voce italiana del server.
+   Se il browser del televisore non riproduce gli MP3, apri sul PC
+   lo stesso indirizzo Render seguito da /tv?c=ABCD e sostituisci ABCD
+   con il codice della sala. Premi Invio e lascia aperta la scheda.
+
+I due file voce_it_1.bin e voce_it_2.bin contengono il modello vocale.
+Sono entrambi necessari, insieme alla configurazione .onnx.json.
+Il server li riunisce in memoria. Non servono programmi Windows sulla TV.
+Per l'uso del gioco sono necessari anche test.mp3 e volti.png in web.
+L'animazione usa ritratti con aspetto tridimensionale, battiti di palpebre
+e reazioni ai punti. La voce sintetica è quella del quiz.
+
+PERSONAGGI E VOCE
+I ritratti sono animati in 2D con resa 3D. I concorrenti battono le palpebre
+e reagiscono alle diverse fasi. Il conduttore segue il volume della voce
+del server ogni 50 ms, senza riconoscimento dei singoli fonemi. Con la voce
+del dispositivo il ritmo della bocca è simulato. Gli otto ritratti sono
+riutilizzabili. La sintesi avviene sul server del quiz, senza invio a servizi
+vocali esterni. La voce è sintetica e può sbagliare pronuncia o accenti.
+Modello Piper it_IT-riccardo-x_low. Vedi MODEL_CARD e la fonte
+https://huggingface.co/rhasspy/piper-voices/tree/main/it/it_IT/riccardo/x_low
+Il file test.mp3 è una copia del verso del cane in media.zip (CREDITI.txt).

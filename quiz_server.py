@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""QUIZ A COPPIE - versione online (Render o simili; solo Python 3.8+, nessuna libreria).
+"""QUIZ A COPPIE - versione online (Render o simili; Python con sintesi vocale locale opzionale).
 Schermo (PC o smart TV):  https://<indirizzo>/tv   crea una partita con il suo codice
 Telefoni:                 https://<indirizzo>/     chiede il codice (il QR lo contiene gia')
 """
+import voce
 import hashlib, json, os, random, re, secrets, sys, threading, time, zipfile
 from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -298,8 +299,12 @@ class Gioco:
             if len(self.coppie) >= massimo:
                 raise Errore("Ci sono già %d %s" % (massimo, "giocatori" if singoli else "coppie"))
             cid = self.nuova_squadra(nc)
+        volto=d.get('volto')
+        if type(volto)!=int or not 1<=volto<=8:
+            usati={x.get('volto') for x in self.giocatori.values()}
+            volto=next((x for x in range(1,9) if x not in usati),1+len(self.giocatori)%8)
         tok = secrets.token_urlsafe(16)
-        self.giocatori[tok] = {"id": self._id(), "nome": nome, "coppia": cid,
+        self.giocatori[tok] = {"volto":volto,"id": self._id(), "nome": nome, "coppia": cid,
                                "visto": time.monotonic(), "prenotate": 0}
         if not self.capo:
             self.capo = tok
@@ -584,6 +589,8 @@ class Gioco:
     def azione(self, tok, d):
         a = d.get("a")
         if a == "entra":
+            if tok in self.giocatori: return {"token": tok}
+            if self.fase != "lobby": raise Errore("Attendi il ritorno in sala")
             return self.entra(d)
         if a == "tv_sala":
             if d.get("chiave") != self.chiave_tv:
@@ -663,7 +670,7 @@ class Gioco:
         s["coppie"] = [{
             "id": c["id"], "nome": c["nome"], "colore": c["colore"], "punti": c["punti"], "delta": c["delta"],
             "bloccata": bool(q and self.fase != "esito" and c["id"] in q["bloccate"]),
-            "membri": [{"nome": g["nome"], "online": self.online(g),
+            "membri": [{"volto":g["volto"],"nome": g["nome"], "online": self.online(g),
                         "fatto": bool(q and (t in q["risposte"] or q["chi"] == t))}
                        for t, g in self.giocatori.items() if g["coppia"] == c["id"]]
         } for c in self.coppie.values()]
@@ -942,6 +949,21 @@ class Web(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlsplit(self.path)
         p = u.path
+        if p in ("/volti.png","/test.mp3"):
+            with open(os.path.join(QUI,"web",p[1:]),"rb") as f:
+                return self.file(f.read(),"audio/mpeg" if p.endswith("mp3") else "image/png")
+        if p in ("/voce.mp3","/labbra.json"):
+            param=parse_qs(u.query)
+            g=self.stanze.trova(param.get("c",[""])[0])
+            if not g:return self.manda({},stato=404)
+            with g.lock:
+                s=g.vista_tv()
+                if param.get("f",[""])[0]!=s["fase"]:return self.manda({},stato=409)
+                i=param.get("i",["0"])[0]
+                t="Benvenuti in studio! Ci siamo, è tutto pronto per giocare." if param.get("test")==["1"] else voce.frase(s,int(i) if re.fullmatch(r"[0-9]",i) else 0)
+            clip=voce.mp3(t) if t else None
+            if clip:return self.manda(clip[1]) if p=="/labbra.json" else self.file(clip[0],"audio/mpeg")
+            return self.manda({},stato=503)
         if p == "/salute":
             return self.manda({"ok": True})
         if p.startswith("/m/"):
@@ -1009,6 +1031,7 @@ def main():
     except (OSError, ValueError) as e:
         print("Non riesco a leggere le domande:", e, flush=True)
         return 1
+    threading.Thread(target=lambda:voce.mp3("Benvenuti in studio!"),daemon=True).start()
     srv = Server(("0.0.0.0", PORTA), Web)
     threading.Thread(target=Web.stanze.orologio, daemon=True).start()
     print("Quiz a coppie acceso sulla porta %d - schermo: /tv" % PORTA, flush=True)
