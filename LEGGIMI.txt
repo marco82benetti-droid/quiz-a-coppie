@@ -56,3 +56,10 @@ Per confermare, seleziona Chiudi per tutti con la freccia giù e premi OK.
 La sala si chiude e il codice scade. Premi Nuova partita solo se vuoi ricominciare.
 Sul telefono Esci dal gioco fa uscire soltanto il singolo partecipante.
 La demo e gli schermi secondari si possono chiudere separatamente.
+
+NOME DELLO STUDIO
+Il primo giocatore può cambiare il nome dal telefono nella sala d’attesa.
+Tocca Torneo di Natale, Sfida di Pasqua o Quiz a coppie per applicarlo.
+Per un altro nome tocca Personalizzato, scrivi fino a 32 caratteri e premi
+Salva nome. La scelta vale per la sala e resta valida nelle rivincite.
+Una nuova sala riparte da Quiz a coppie.

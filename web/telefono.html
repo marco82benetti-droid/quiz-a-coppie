@@ -35,7 +35,16 @@ button:focus-visible,input:focus-visible{outline:4px solid #4FA3FF;outline-offse
 #cima{align-items:center}#cima span{flex:1}#esci{width:auto;margin:0 0 0 14px;padding:8px 14px;font-size:16px;background:#150B3B;color:#fff;border-radius:10px;flex:none}
 body{font:500 17px/1.4 system-ui;background:radial-gradient(ellipse at 20% 0%,#174967,transparent 60%),linear-gradient(#0a213c,#061424) no-repeat #061424}
 #v{padding:24px 22px 32px}
-#v>h1:first-child:before{content:'STUDIO  07';font:800 13px system-ui;display:block;letter-spacing:.22em;color:#76eada;margin-bottom:14px}
+#evento{display:none;max-width:560px;width:100%;margin:0 auto;padding:18px 22px 0}
+#nomeEvento{color:#86eee2;font-weight:800;text-align:center;overflow-wrap:anywhere;line-height:1.15}
+#editor{background:#071d30;border:1px solid #6395ab77;border-radius:18px;padding:14px}
+#editor h2{margin:0 0 8px;font-size:19px}
+#editor button{font-size:15px;margin-top:8px;padding:11px 6px}
+#editor button.attivo{background:linear-gradient(#ffe49b,#ffbd54);color:#182332}
+#modelli{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+#editor #testoEvento{margin-top:12px;font-size:17px}
+#editor small{display:block;color:#86eee2;overflow-wrap:anywhere;margin-top:12px}
+
 p{color:#c6d9e8}h1{letter-spacing:-.04em}input{background:#07192d;color:white;border:1px solid #7092ab;box-shadow:inset 0 3px 6px #0005}input::placeholder{color:#a7bac9}
 button,.scelte button{border:1px solid #88c9eb55;color:#fafcff;background:linear-gradient(#264965,#142c47);box-shadow:0 4px #041224}
 .lin{border:1px solid #97c5eb66;background:transparent;box-shadow:none}
@@ -65,7 +74,11 @@ button,.scelte button{border:1px solid #88c9eb55;color:#fafcff;background:linear
 #menu{right:calc(4vw + 16vh)}
 #cima{position:sticky;top:0;z-index:4}#cima #esci{font-size:14px;padding:10px;margin-left:8px}
 </style></head><body>
-<div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="chiediUscita()">Esci dal gioco</button></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
+<div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="chiediUscita()">Esci dal gioco</button></div><div id="tempo"><i id="b"></i></div><div id="evento"><div id="nomeEvento"></div><div id="editor" hidden>
+<h2>Nome dello studio</h2>
+<div id="modelli"><button onclick="salvaNome(this.textContent)">Torneo di Natale</button><button onclick="salvaNome(this.textContent)">Sfida di Pasqua</button><button onclick="salvaNome(this.textContent)">Quiz a coppie</button><button id="altro" onclick="personalizza()">Personalizzato</button></div>
+<form id="libero" hidden onsubmit="salvaNome(document.getElementById('testoEvento').value);return false"><input maxlength="32" id="testoEvento" placeholder="Es. Coppa della famiglia" aria-label="Nome personalizzato" required><button class="oro">Salva nome</button></form>
+<small id="esitoNome" role="status"></small></div></div><div id="v"></div></div>
 <div id="err" role="alert"></div>
 <div id="uscita" role="dialog" aria-modal="true" aria-labelledby="titUscita"><section><h2 id="titUscita">Vuoi uscire dal gioco?</h2><p id="spiega">Uscirai solo tu. Se sei l’ultimo giocatore, la sala tornerà in attesa.</p><button id="annulla" onclick="resta()">Continua a giocare</button><button id="conferma" onclick="esciOra()">Esci dal gioco</button></section></div><script>
 var inUscita=false,origine=null;
@@ -94,9 +107,36 @@ function esciOra(){
  x.onerror=x.ontimeout=fallita;x.onload=function(){if(x.status===200)ok();else fallita()};x.send(JSON.stringify(d))}
  invia({a:'esci',c:cod},function(){fineTel('telefono')},tok)
 }
+var eventoAttuale='Quiz a coppie';
+function personalizza(){
+ $('libero').hidden=false;$('testoEvento').value=eventoAttuale;
+ $('testoEvento').focus();$('testoEvento').select()
+}
+function salvaNome(t){
+ t=t.trim().replace(/\s+/g,' ');
+ if(!t)return errore('Inserisci il nome dello studio');
+ manda({a:'config',titolo:t},function(){$('libero').hidden=true;$('esitoNome').textContent='Nome salvato · '+t})
+}
+function mostraEvento(){
+ $('evento').style.display=S.senza_partita?'none':'block';
+ if(!S.titoloEvento)return;
+ eventoAttuale=S.titoloEvento;document.title=eventoAttuale;
+ var capo=S.capo&&S.fase==='lobby';
+ $('editor').hidden=!capo;$('nomeEvento').hidden=!!capo;
+ $('nomeEvento').textContent=eventoAttuale;
+ if(!capo){$('libero').hidden=true;return}
+ $('esitoNome').textContent='In onda · '+eventoAttuale;
+ var pulsanti=$('modelli').getElementsByTagName('button'),libero=true;
+ for(var i=0;i<4;i++){
+  var attivo=i===3?libero:pulsanti[i].textContent===eventoAttuale;
+  if(attivo)libero=false;
+  pulsanti[i].className=attivo?'attivo':'';
+  pulsanti[i].setAttribute('aria-pressed',String(attivo))
+ }
+}
 function fineTel(m){
  try{if(localStorage.getItem('quiz_codice')===cod){localStorage.removeItem('quiz_token');localStorage.removeItem('quiz_codice')}}catch(z){}
- location.replace('/fine?'+m)
+ location.replace('/fine?'+m+'#'+encodeURIComponent(eventoAttuale))
 }
 
 var S=null,chiave='',tok='',fineT=0,terminaOk=false,perse=0,modo='',cod='';
@@ -180,7 +220,7 @@ function disegna(){
  if(S.fuori){
   if(S.fase!=='lobby'){modo='';$('v').innerHTML=mezzo('Partita in corso','Attendi il ritorno in sala.', '<button class="lin" onclick="dimentica()">Cambia sala</button>');return}
   var mm=S.vuota?MODO:S.singoli?'singoli':'coppie';if(!S.vuota)MODO=mm;
-  if(modo!=='entra'+mm+S.vuota){var pn=$('nome')?$('nome').value:'';modo='entra'+mm+S.vuota;$('v').innerHTML='<h1>Quiz a coppie</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><h2>Scegli il tuo volto</h2><div id="volti"></div>'+(S.vuota?'<h2>Come si gioca?</h2><div class="scelte"><button class="'+(mm==='coppie'?'si':'')+'" onclick="modoIngresso(\'coppie\')">In coppia</button><button class="'+(mm==='singoli'?'si':'')+'" onclick="modoIngresso(\'singoli\')">Da soli</button></div>':'')+'<div id="lista"></div>'+(mm==='singoli'?'<button class="oro" onclick="entra()">Entra</button>':'<h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>')+'<button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>';$('nome').value=pn;disegnaVolti()}
+  if(modo!=='entra'+mm+S.vuota){var pn=$('nome')?$('nome').value:'';modo='entra'+mm+S.vuota;$('v').innerHTML='<h1>Entra in gara</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><h2>Scegli il tuo volto</h2><div id="volti"></div>'+(S.vuota?'<h2>Come si gioca?</h2><div class="scelte"><button class="'+(mm==='coppie'?'si':'')+'" onclick="modoIngresso(\'coppie\')">In coppia</button><button class="'+(mm==='singoli'?'si':'')+'" onclick="modoIngresso(\'singoli\')">Da soli</button></div>':'')+'<div id="lista"></div>'+(mm==='singoli'?'<button class="oro" onclick="entra()">Entra</button>':'<h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>')+'<button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>';$('nome').value=pn;disegnaVolti()}
   $('lista').innerHTML=elencoCoppie();return}
  modo='';
  if(S.fase==='lobby'){
@@ -230,7 +270,7 @@ function aggiorna(){clearTimeout(timer);if(inCorso){timer=setTimeout(aggiorna,60
   if(k!==chiave){chiave=k;
    $('cima').style.display=S.fuori||S.senza_partita?'none':'flex';
    if(!S.fuori&&!S.senza_partita){$('cima').style.background=S.colore;$('chi').textContent=S.nome+(S.singoli?'':' · '+S.coppia);$('pt').textContent=S.punti}
-   disegna()}
+   mostraEvento();disegna()}
   timer=setTimeout(aggiorna,S.senza_partita?3000:20)};
  x.send()}
 setInterval(function(){if($('tempoTema'))$('tempoTema').textContent=Math.max(0,Math.ceil((fineT-Date.now())/1000))+' s';var r=S&&S.durata&&!S.pausa&&!S.fuori?Math.max(0,fineT-Date.now())/S.durata/10:0;$('b').style.width=Math.min(100,r)+'%'},100);

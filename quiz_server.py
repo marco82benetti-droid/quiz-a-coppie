@@ -187,6 +187,7 @@ class Gioco:
         self.coppie = {}             # id -> dict
         self.prossimo = 1
         self.capo = None
+        self.titolo = "Quiz a coppie"
         self.cfg = {"n": 15, "livello": "famiglia", "tipi": [t for t in TIPI if domande.get(t)], "modo": "coppie", "tutorial": True, "selezione":"classica","temi":[]}
         self.pausa = False
         self.da_presentare, self.presentate, self.spiegate = [], set(), set()
@@ -657,6 +658,13 @@ class Gioco:
         elif tok != self.capo:
             raise Errore("Solo chi guida la partita può farlo")
         elif a == "config" and self.fase in ("lobby", "finale"):
+            if "titolo" in d:
+                nome=d["titolo"]
+                if self.fase!="lobby" or not isinstance(nome,str):raise Errore("Modifica il nome nella sala di attesa")
+                nome=" ".join(nome.split())
+                if not 1<=len(nome)<=32 or not any(c.isalnum() for c in nome):
+                    raise Errore("Scrivi un nome valido di massimo 32 caratteri")
+                self.titolo=nome
             if d.get("selezione") in ("classica","personalizzata","turno"):
                 self.cfg["selezione"]=d["selezione"]
             if d.get("tema") in TEMI:
@@ -702,7 +710,7 @@ class Gioco:
 
     # -- cosa vede ciascuno
     def comune(self):
-        s = {"fase": self.fase, "resta": 0, "durata": self.durata, "pausa": self.pausa, "singoli": self.cfg["modo"] == "singoli"}
+        s = {"titoloEvento":self.titolo, "fase": self.fase, "resta": 0, "durata": self.durata, "pausa": self.pausa, "singoli": self.cfg["modo"] == "singoli"}
         if self.fine is not None:
             s["resta"] = max(0, int((self.fine - time.monotonic()) * 1000))
         if self.q:
@@ -776,7 +784,7 @@ class Gioco:
         g = self.giocatori.get(tok)
         s = self.comune()
         if not g:
-            return {"fuori": True, "fase": self.fase, "resta": 0, "vuota": not self.giocatori, "singoli": self.cfg["modo"] == "singoli", "coppie": [
+            return {"titoloEvento":self.titolo, "fuori": True, "fase": self.fase, "resta": 0, "vuota": not self.giocatori, "singoli": self.cfg["modo"] == "singoli", "coppie": [
                 {"id": c["id"], "nome": c["nome"], "colore": c["colore"], "membri": [m["nome"] for m in self.membri(c["id"])]}
                 for c in self.coppie.values()]}
         g["visto"] = time.monotonic()
@@ -847,7 +855,7 @@ VELOCI = "Prima indovinate, più punti: 150, 100 o 50. Sbagliata: −50."
 def slide_tutorial(g):
     coppie, n = g.cfg["modo"] == "coppie", len(g.attive())
     guida = g.giocatori.get(g.capo, {}).get("nome", "Chi guida")
-    s = [("Benvenuti a Quiz a coppie!", "1f4fa", ["La TV è lo studio: qui vedete domande, risposte e classifica.",
+    s = [(g.titolo, "1f4fa", ["La TV è lo studio: qui vedete domande, risposte e classifica.",
           "Il telefono è il vostro pulsante: da lì prenotate e rispondete.",
           "Tenete la pagina del gioco aperta sul telefono fino alla fine."])]
     if coppie:
@@ -1029,7 +1037,7 @@ class Web(BaseHTTPRequestHandler):
                 s=g.vista_tv()
                 if param.get("f",[""])[0]!=s["fase"]:return self.manda({},stato=409)
                 i=param.get("i",["0"])[0]
-                t=voce.SALUTO if param.get("test")==["1"] else voce.frase(s,int(i) if re.fullmatch(r"[0-9]",i) else 0)
+                t=voce.SALUTO.replace("Quiz a coppie",s["titoloEvento"]) if param.get("test")==["1"] else voce.frase(s,int(i) if re.fullmatch(r"[0-9]",i) else 0)
             nome="giorgio" if param.get("speaker")==["giorgio"] else "ugo"
             clip=voce.mp3(t,nome) if t else None
             if clip:return self.manda(clip[1]) if p=="/labbra.json" else self.file(clip[0],"audio/mpeg")

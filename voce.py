@@ -7,7 +7,7 @@ import gc
 from scarica_voci import FONTI,scarica
 motore=None
 corrente=None
-SALUTO="Buonasera, e benvenuti a Quiz a coppie! Ci siete tutti? E allora, si gioca!"
+SALUTO="Buonasera! Ecco a voi, Quiz a coppie! Ci siete tutti? E allora, si gioca!"
 
 def prepara(nome):
     global motore,corrente
@@ -97,7 +97,7 @@ def frase(s,idx):
                 nome=c['nome']
                 ingresso=["Fatevi sentire per ","Un bell'applauso per ","In prima fila voglio vedere ","E adesso occhi puntati su "][i%4]
                 return ingresso+nome+'!'+('' if s['singoli'] else ' Forza, '+' e '.join(m['nome'] for m in c['membri'])+'!')
-        return "Benvenuti a Quiz a coppie! Chi si è allenato sul divano? Oggi si vede!"
+        return "Ci siamo! "+s["titoloEvento"]+"! Che vinca il migliore!"
     if f=='intro':
         nome={'prenota':'Mano sul pulsante!','chi':'Chi sono?','suono':'Che suono è?','film':'Indovina il film!','immagine':'Immagine misteriosa!','stima':'Fate una stima!','verofalso':'Vero o falso?'}[s['tipo']]
         regola={'prenota':'Chi preme per primo risponde. Attenzione, un errore costa cinquanta punti.','chi':'Ascoltate gli indizi e prenotatevi appena riconoscete il personaggio.','suono':'Ascoltate e premete il pulsante appena riconoscete il suono.','film':'Scoprite il titolo nascosto nelle figure e premete il pulsante.','immagine':'Appena riconoscete la foto, premete il pulsante.','stima':'Scrivete un numero sul telefono. Vince chi si avvicina di più.','verofalso':'Rispondete sul telefono. Più siete veloci, più punti guadagnate.'}

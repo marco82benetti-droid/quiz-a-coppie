@@ -143,7 +143,7 @@ body{font-family:system-ui,sans-serif}
 .tab{background:linear-gradient(145deg,#193c5afc,#0a1e36 62%,#091727);border:1px solid #bfeaff88;box-shadow:0 0 0 .45vh #091525,0 0 0 .62vh #6facc5,0 1.6vh 0 #020d1e,0 3vh 5vh #0009,inset 0 1px 2px #fff5}
 .tab:after{animation:none;inset:0 17% auto;height:.36vh;border:0;background:linear-gradient(90deg,transparent,#a1faff,transparent);box-shadow:0 .4vh 2vh #59efff77}
 body.lobby .tab h1{color:#fff!important;letter-spacing:-.045em}
-body.lobby .tab h1:before{content:'STUDIO   07     /     SALA D’ATTESA';display:block;font:800 1.9vh system-ui;letter-spacing:.23em;color:#74e9df;margin-bottom:1vh}
+body.lobby .tab h1:before{content:'SALA D’ATTESA';display:block;font:800 1.9vh system-ui;letter-spacing:.23em;color:#74e9df;margin-bottom:1vh}
 .sala{margin-top:4vh}.sala p{color:#d8e6f4;overflow-wrap:anywhere}.sala b,.testa{color:#78eddf}
 .cod{color:#ffda8b;text-align:center;margin-top:1vh;font-variant-numeric:tabular-nums}
 .cx{background:#ffffff0b;border:1px solid #ffffff20;border-radius:1.2vh;padding:.4vh}
@@ -206,7 +206,7 @@ body.lobby .tab h1:before{content:'STUDIO   07     /     SALA D’ATTESA';displa
 #lascia{position:absolute;top:.8vh;right:2vw;z-index:5;font:700 2.25vh system-ui;border-radius:1vh;padding:.65vh 1vw;cursor:pointer}
 #menu{right:calc(4vw + 16vh)}
 #cima{position:sticky;top:0;z-index:4}#cima #esci{font-size:14px;padding:10px;margin-left:8px}
-</style></head><body class="lobby">
+</style><style>#insegna{max-width:83%;text-align:center;overflow-wrap:anywhere;line-height:1.13;letter-spacing:.025em}#titoloSala{overflow-wrap:anywhere}</style></head><body class="lobby">
 <div id="studio"><div id="sipario"></div><div id="ombra"></div><div class="faro"></div><div class="faro"></div><div class="faro"></div><div class="faro"></div><div id="pavimento"></div></div>
 <canvas id="cielo"></canvas>
 <div id="off">Collegamento perso: controllo la connessione…</div>
@@ -220,7 +220,7 @@ body.lobby .tab h1:before{content:'STUDIO   07     /     SALA D’ATTESA';displa
 <button id="bvoce" onclick="cambiaVoce()"></button>
 <button onclick="comando('tv_sala')">Ricomincia<small>Stessi giocatori, punti azzerati: si torna alla sala d’attesa</small></button>
 <button onclick="chiediUscita()">Esci dal gioco<small>Chiudi la sala per tutti</small></button></div>
-<div id="cond" aria-hidden="true"><div id="ritratto"><canvas id="labbra" width="192" height="104"></canvas></div><div id="podio"><i></i> STUDIO 07</div></div>
+<div id="cond" aria-hidden="true"><div id="ritratto"><canvas id="labbra" width="192" height="104"></canvas></div><div id="podio"><i></i><span id="insegna">Quiz a coppie</span></div></div>
 <audio id="lettore" preload="none" playsinline></audio><div id="avviso" role="status"></div>
 <div id="fumetto" aria-live="polite"></div>
 <div id="scena"></div><div id="barra"><i id="b"></i></div><div id="leggii"></div>
@@ -249,7 +249,7 @@ function esciOra(){
  var x=new XMLHttpRequest();x.open('POST','/api/azione');x.timeout=9000;
  x.setRequestHeader('Content-Type','application/json');if(token)x.setRequestHeader('X-Token',token);
  x.onerror=x.ontimeout=fallita;x.onload=function(){if(x.status===200)ok();else fallita()};x.send(JSON.stringify(d))}
- if(fisso){location.replace('/fine?schermo');return}
+ if(fisso){fineTv();return}
  if(!cod||!chiaveTv){fallita();return}
  invia({a:'tv_chiudi',c:cod,chiave:chiaveTv},fineTv)
 }
@@ -257,7 +257,7 @@ var terminata=false;
 function fineTv(){if(terminata)return;terminata=true;
  try{if(localStorage.getItem('quiz_tv')===cod){localStorage.removeItem('quiz_tv');localStorage.removeItem('quiz_tv_chiave')}}catch(z){}
  try{fermaClip();if(audio)audio.suspend()}catch(z){}
- location.replace(fisso?'/fine?schermo':'/fine')
+ location.replace((fisso?'/fine?schermo':'/fine')+'#'+encodeURIComponent(S&&S.titoloEvento||'Quiz a coppie'))
 }
 
 // Scritto in JavaScript "vecchio stile" apposta: i browser delle smart TV sono spesso datati.
@@ -354,7 +354,7 @@ function pal(c){return '<span class="pallino" style="background:'+c.colore+'"></
 function disegna(){
  var h='',i,c;
  if(S.fase==='lobby'){
-  h='<div class="tab"><h1 style="font-size:7.5vh;color:#FFC629">Quiz a coppie</h1><div class="sala"><div class="sx">'+(ind.qr||'')+'<div class="f cod">'+e(ind.codice)+'</div></div><div class="dx">'+
+  h='<div class="tab"><h1 id="titoloSala" style="font-size:'+(S.titoloEvento.length>22?4.8:S.titoloEvento.length>15?6:7.5)+'vh;color:#FFC629">'+e(S.titoloEvento)+'</h1><div class="sala"><div class="sx">'+(ind.qr||'')+'<div class="f cod">'+e(ind.codice)+'</div></div><div class="dx">'+
    '<p style="font-size:3vh;line-height:1.3">Inquadra il QR col telefono, oppure apri <b>'+e(ind.url)+'</b> e scrivi il codice. '+(S.capo?e(S.capo)+' fa partire il gioco.':'Il primo che entra guida la partita.')+'</p><div class="lista">';
   for(i=0;i<S.coppie.length;i++){c=S.coppie[i];
    h+='<div class="cx"><div style="white-space:nowrap">'+duo(c).replace(/class="av/g,'style="height:6.6vh;width:5.3vh" class="av')+'</div><div class="t"><b style="color:'+c.colore+'">'+e(c.nome)+'</b><span>'+(S.singoli?'':e(nomi(c))+(c.membri.length<2?' cerca compagno':''))+'</span></div></div>'}
@@ -477,7 +477,7 @@ function prova(parla){
  avviaAudio();if(!parla)return riproduci('/test.mp3',function(){avviso('MP3 non riprodotto. Verifica volume e permessi audio del browser.')},null,function(){avviso('MP3 avviato. Dovresti sentire un cane.')});
  if(!S)return avviso('Attendi il collegamento alla sala');
  voce=true;try{localStorage.setItem('quiz_voce','1')}catch(z){}scriviVoce();
- dici('Benvenuti in studio!', 'Buonasera, e benvenuti a Quiz a coppie! Ci siete tutti? E allora, si gioca!', false,true)
+ dici('Benvenuti in studio!', 'Buonasera! Ecco a voi, '+S.titoloEvento+'! Ci siete tutti? E allora, si gioca!', false,true)
 }
 function cambiaModo(){
  speaker=speaker==='ugo'?'giorgio':speaker==='giorgio'&&vociIt().length?'browser':'ugo';
@@ -488,6 +488,8 @@ function precarica(){pre=[];(S.precarica[1]||[]).forEach(function(u,i){var g=S.p
  if(i===0&&g==='video'){video=document.createElement('video');vidU=u;video.preload='auto';video.playsInline=true;video.src=u;video.load();return}
  if(i===0&&g==='suono'){x=new Audio();x.preload='auto';x.src=u}else{x=new Image();x.src=u}pre.push(x)})}
 function disegnaSe(){
+ document.title=S.titoloEvento;$('insegna').textContent=S.titoloEvento;
+ $('insegna').style.fontSize=S.titoloEvento.length>19?'1.95vh':'2.45vh';
  var k={},x;for(x in S)if(x!=='resta'&&x!=='k'&&!(x==='coppie'&&S.fase!=='lobby'&&S.fase!=='finale'&&S.fase!=='presenta'))k[x]=S[x];
  k=JSON.stringify(k)+ind.codice+abilitato;
  if(k!==chiave){chiave=k;document.body.className=S.fase;$('studio').className=S.tipo||'';$('sipario').className=S.tipo?'gioco':'';disegna()}
@@ -542,7 +544,7 @@ function regia(){
   if(S.si===0)sigla();else nota(660,0,.12);
   dici(S.slide.titolo,S.slide.titolo+'. '+S.slide.righe.join(' '));
  }else if(f==='presenta'){
-  if(S.presenta==null){sigla();dici('Benvenuti a Quiz a coppie! Conosciamo i concorrenti di stasera.','Signore e signori, benvenuti a Quiz a coppie! Conosciamo i concorrenti di stasera.')}
+  if(S.presenta==null){sigla();dici('Benvenuti! Si gioca!',S.battuta)}
   else{c=coppia(S.presenta);applausi(3.5,.5);
    dici((c.membri.length>1||S.singoli?scegli(['Ecco a voi ','Un applauso per ','Entrano in studio: ']):'In gara senza compagno: ')+c.nome+'! '+plurale(),
     (S.singoli?'Ecco a voi '+c.nome+'! ':c.membri.length>1?'Ecco a voi '+c.nome+'! '+nomi(c)+'. ':'In gara senza compagno, '+c.nome+'! '+nomi(c)+'. ')+plurale())}
@@ -657,7 +659,7 @@ setInterval(function(){if(!S||!S.durata)return;var r=Math.max(0,fineT-Date.now()
 function sveglia(){
  avviaAudio();
  if(S&&S.fase==='lobby'){
-  if(voce)dici('Perfetto, siamo in onda!','Buonasera, e benvenuti a Quiz a coppie! Ci siete tutti? E allora, si gioca!',false,true);
+  if(voce)dici('Perfetto, siamo in onda!','Buonasera! Ecco a voi, '+S.titoloEvento+'! Ci siete tutti? E allora, si gioca!',false,true);
   else if(audio)sigla()
  }else if(S&&S.fase==='domanda'&&S.media&&S.media.g==='suono'){}
  else if(S&&voce)dici($('fumetto').textContent||'Ci siamo!',S.domanda);
