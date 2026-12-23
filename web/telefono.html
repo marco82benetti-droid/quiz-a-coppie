@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#150B3B"><title>Quiz a coppie</title>
+<meta name="theme-color" content="#081c34"><title>Quiz a coppie</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -33,6 +33,20 @@ button:focus-visible,input:focus-visible{outline:4px solid #4FA3FF;outline-offse
 #err{position:fixed;left:18px;right:18px;bottom:24px;background:#fff;color:#A3101F;font-weight:700;padding:14px;border-radius:12px;display:none;text-align:center}
 .via{display:flex;align-items:center;justify-content:space-between;padding:4px 0}.via button{width:auto;margin:0;padding:8px 14px;font-size:15px}
 #cima{align-items:center}#cima span{flex:1}#esci{width:auto;margin:0 0 0 14px;padding:8px 14px;font-size:16px;background:#150B3B;color:#fff;border-radius:10px;flex:none}
+body{font:500 17px/1.4 system-ui;background:radial-gradient(ellipse at 20% 0%,#174967,transparent 60%),linear-gradient(#0a213c,#061424) fixed}
+#v{padding:24px 22px 32px}
+#v>h1:first-child:before{content:'STUDIO  07';font:800 13px system-ui;display:block;letter-spacing:.22em;color:#76eada;margin-bottom:14px}
+p{color:#c6d9e8}h1{letter-spacing:-.04em}input{background:#07192d;color:white;border:1px solid #7092ab;box-shadow:inset 0 3px 6px #0005}input::placeholder{color:#a7bac9}
+button,.scelte button{border:1px solid #88c9eb55;color:#fafcff;background:linear-gradient(#264965,#142c47);box-shadow:0 4px #041224}
+.lin{border:1px solid #97c5eb66;background:transparent;box-shadow:none}
+.oro,.scelte button.si{background:linear-gradient(#ffe6a4,#ffba51);color:#0a1a2c;box-shadow:0 4px #a56422}
+#pulsante{width:min(72vw,43vh,315px);height:min(72vw,43vh,315px);border:5px solid #ff9484;background:radial-gradient(ellipse at 45% 12%,#ffc3ad 0%,#ff625e 21%,#d61435 63%,#8f0023);box-shadow:inset 0 -7px 12px #60001277,0 13px #860d22,0 8px 0 15px #101c2c,0 8px 0 18px #98b3c9,0 18px 30px 16px #0009;text-shadow:0 2px 6px #660025}
+#pulsante:disabled{background:linear-gradient(#53728c,#233952);border-color:#85a6c3;box-shadow:0 10px #16283a,0 6px 0 15px #061426;text-shadow:none}
+#tempo{background:#031321}#tempo i{background:#57e7d5}.vero{background:linear-gradient(#68edc2,#13ba90);color:#052d2a}.falso{background:linear-gradient(#ff9581,#e65254);color:#390a12}
+#cima{align-items:center}#pt{white-space:nowrap}#esci{box-shadow:none}.num{color:#ffda8b}
+#volti{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#volti button{margin:0;padding:0 0 100%;height:0;background:#1a3b54 url(/volti.png?ed=toy1);background-size:300% 300%;border:none;border-radius:15%;box-shadow:0 0 0 1px #badfff55}
+#volti button[aria-pressed=true]{box-shadow:0 0 0 3px #ffd17a;background-color:#176e78}
 </style></head><body>
 <div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="esci(this)">Esci</button></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
 <div id="err" role="alert"></div>
@@ -60,7 +74,13 @@ function dimentica(){salva('');cod='';try{localStorage.removeItem('quiz_codice')
 if(demo)$('esci').style.display='none';
 var MODO='coppie';
 function modoIngresso(m){MODO=m;chiave='';modo='';var n=$('nome')?$('nome').value:'';disegna();$('nome').value=n}
-function entra(id){var n=$('nome').value;manda({a:'entra',modo:MODO,nome:n,coppia:id||null,nome_coppia:id||!$('nc')?'':$('nc').value},function(r){salva(r.token)})}
+var volto=0;
+function scegliVolto(n){volto=n;disegnaVolti()}
+function disegnaVolti(){
+ var h='';for(var i=1;i<=8;i++)h+='<button type="button" aria-label="Volto '+i+'" aria-pressed="'+(volto===i)+'" onclick="scegliVolto('+i+')" style="background-position:'+(i%3*50)+'% '+(Math.floor(i/3)*50)+'%"></button>';
+ $('volti').innerHTML=h
+}
+function entra(id){var n=$('nome').value;manda({a:'entra',volto:volto,modo:MODO,nome:n,coppia:id||null,nome_coppia:id||!$('nc')?'':$('nc').value},function(r){salva(r.token)})}
 function elencoCoppie(){var h='',lib=S.singoli?[]:S.coppie.filter(function(c){return c.membri.length<2});
  if(lib.length)h+='<h2>Unisciti a chi ti aspetta</h2>';
  lib.forEach(function(c){h+='<button class="cop" onclick="entra('+c.id+')"><i style="background:'+c.colore+'"></i><span>'+e(c.nome)+'<small>con '+e(c.membri[0]||'nessuno')+'</small></span></button>'});
@@ -90,8 +110,9 @@ function disegna(){
   if(cercato){cercato=false;errore('Nessuna partita con questo codice')}return}
  cercato=false;
  if(S.fuori){
+  if(S.fase!=='lobby'){modo='';$('v').innerHTML=mezzo('Partita in corso','Attendi il ritorno in sala.', '<button class="lin" onclick="dimentica()">Cambia sala</button>');return}
   var mm=S.vuota?MODO:S.singoli?'singoli':'coppie';if(!S.vuota)MODO=mm;
-  if(modo!=='entra'+mm+S.vuota){var pn=$('nome')?$('nome').value:'';modo='entra'+mm+S.vuota;$('v').innerHTML='<h1>Quiz a coppie</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off">'+(S.vuota?'<h2>Come si gioca?</h2><div class="scelte"><button class="'+(mm==='coppie'?'si':'')+'" onclick="modoIngresso(\'coppie\')">In coppia</button><button class="'+(mm==='singoli'?'si':'')+'" onclick="modoIngresso(\'singoli\')">Da soli</button></div>':'')+'<div id="lista"></div>'+(mm==='singoli'?'<button class="oro" onclick="entra()">Entra</button>':'<h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>')+'<button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>';$('nome').value=pn}
+  if(modo!=='entra'+mm+S.vuota){var pn=$('nome')?$('nome').value:'';modo='entra'+mm+S.vuota;$('v').innerHTML='<h1>Quiz a coppie</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><h2>Scegli il tuo volto</h2><div id="volti"></div>'+(S.vuota?'<h2>Come si gioca?</h2><div class="scelte"><button class="'+(mm==='coppie'?'si':'')+'" onclick="modoIngresso(\'coppie\')">In coppia</button><button class="'+(mm==='singoli'?'si':'')+'" onclick="modoIngresso(\'singoli\')">Da soli</button></div>':'')+'<div id="lista"></div>'+(mm==='singoli'?'<button class="oro" onclick="entra()">Entra</button>':'<h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>')+'<button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>';$('nome').value=pn;disegnaVolti()}
   $('lista').innerHTML=elencoCoppie();return}
  modo='';
  if(S.fase==='lobby'){
