@@ -1,8 +1,8 @@
-QUIZ A COPPIE • VERSIONE LEGGERA PER GITHUB E RENDER
+QUIZ A COPPIE • STUDIO PLUS PER GITHUB E RENDER
 
 1. Estrai lo ZIP sul PC. Lascia media.zip compresso.
 2. In GitHub, nella cartella che contiene quiz_server.py, seleziona
-   Add file > Upload files. Trascina insieme i 9 file e le due cartelle
+   Add file > Upload files. Trascina insieme tutti i file e le due cartelle
    web e voci. Controlla che web/tv.html e voci/ugo.json siano al loro posto.
    Conferma con Commit changes sul ramo collegato a Render.
    Se hai domande personalizzate sul sito, conservale prima di sostituire
@@ -63,3 +63,56 @@ Tocca Torneo di Natale, Sfida di Pasqua o Quiz a coppie per applicarlo.
 Per un altro nome tocca Personalizzato, scrivi fino a 32 caratteri e premi
 Salva nome. La scelta vale per la sala e resta valida nelle rivincite.
 Una nuova sala riparte da Quiz a coppie.
+
+STUDIO PLUS • ORGANIZZATORE
+Nelle variabili di ambiente del servizio Render aggiungi
+QUIZ_ADMIN_PASSWORD con una password lunga e unica. Non inserirla su GitHub.
+Dopo il riavvio visita /organizzatore sullo stesso indirizzo del gioco.
+Senza la variabile il pannello rimane disabilitato. Usa HTTPS.
+Per un quiz su misura, scegli prenota e Nuova domanda, scrivi ad esempio
+Natale in famiglia nella categoria e inserisci la risposta esatta e tre
+alternative. Ripeti per ogni domanda. Puoi modificare anche le domande
+esistenti. Per chi, film e memoria puoi modificare solo schede già presenti.
+Per una foto scegli immagine, per un MP3 suono o canzone. Massimo 2 MB
+per allegato. Usa materiale che hai il diritto di condividere.
+Apri una nuova sala su /tv, scegli Personalizzata e la categoria creata.
+Disattiva Raffica e Finalissima per giocare solo le tue domande.
+Il pannello è protetto. Le domande e le foto sono utilizzabili in tutte
+le sale del sito, quindi evita contenuti privati o sensibili.
+
+SALVATAGGIO
+Usa Backup domande e allegati dopo ogni modifica e prima di aggiornare
+il sito. Il JSON ripristina le personalizzazioni, senza lo storico.
+L'archivio delle personalizzazioni è limitato a circa 28 MB inclusa
+la codifica. Lo storico mostra le ultime 100 partite concluse in UTC.
+I dati sono scritti nella cartella dati. Per conservarli tra le distribuzioni
+imposta QUIZ_DATA sul percorso di un volume persistente già montato.
+Senza spazio persistente i dati possono andare persi al riavvio o al deploy.
+Le partite attive sono in memoria. Usa una singola istanza del server.
+
+REGOLE E REGIA
+Sul telefono apri Personalizza il concorrente nella sala e conferma con
+Applica sul palco. Il colore è condiviso dalla squadra. Grafica con fondale
+illustrato, profondità CSS, personaggi a strati e animazioni.
+Tema natalizio a dicembre, primaverile ad aprile. Natale e Pasqua nel
+titolo hanno la precedenza sul mese. Gli effetti sono automatici.
+Dopo la prenotazione hai tre jolly a squadra per partita, uno per tipo.
+Il cambio è disponibile solo se avanzano domande e prima di altri jolly
+o errori. Il 50 e 50 nasconde due possibilità sul telefono di chi risponde.
+Il prezzo si calcola da importi e sconti simulati. Usa la virgola per i centesimi.
+Nella raffica si risponde in 60 secondi, +20 o −10 per risposta.
+Le prime due squadre o i primi due singoli disputano la finale. A parità
+per la qualificazione vale l'ordine di ingresso delle squadre.
+Si portano i punti in finale. Cinque domande, con 10 secondi per puntare
+e 15 per rispondere. Se non punti vale zero. Risposta giusta +100 e puntata,
+errore o mancata risposta −puntata. In coppia decide il primo invio.
+A parità finale vincono entrambi. La demo non include le due fasi extra.
+Il premio individuale conta prenotazioni corrette, vero o falso, raffica e duello.
+
+Premi OK sulla TV per abilitare l'audio. Nel Menu prova la voce e abilita
+la musica. Sul primo telefono trovi Regia TV per regolare i volumi del
+gioco e tornare in sala. La pausa congela il timer. Se la connessione cade
+lascia aperta la pagina. Per cambiare telefono usa il codice sala, poi
+Rientra con codice personale. Il codice personale è in fondo alla pagina
+del giocatore prima della disconnessione. Tienilo riservato. Il recupero
+disabilita il vecchio accesso e genera un nuovo codice personale.

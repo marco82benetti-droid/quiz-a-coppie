@@ -1,0 +1,54 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Regia del quiz</title>
+<style>
+*{box-sizing:border-box}body{max-width:760px;margin:auto;background:linear-gradient(145deg,#133954,#061125) fixed;color:#edfaff;font:17px system-ui;padding:24px}h1{color:#7aebda}section,details{padding:18px;border:1px solid #50738a;border-radius:20px;margin:16px 0;background:#112940}input,button,select,textarea{width:100%;margin:6px 0 12px;border:0;border-radius:10px;font:inherit;padding:12px;background:#224362;color:white}button{background:#ffcb69;color:#101e30;font-weight:bold;cursor:pointer}summary{cursor:pointer}#msg{position:sticky;top:0;background:#0c2437;color:#ffe599;padding:10px}pre{white-space:pre-wrap;font:inherit}label{display:block}
+</style><h1>Regia del quiz</h1>
+<form id="login"><label>Password organizzatore<input type="password" id="pw" required></label><button>Entra</button></form><div id="msg" role="status"></div>
+<main hidden id="panel">
+<details><summary>Storico e vincitori</summary><pre id="historyList"></pre></details>
+<section><label>Prova<select id="typeQ"></select></label><label>Cerca nel testo<input type="search" id="filter"></label><select id="item"></select>
+<label>Categoria esistente o nuova<input list="cats" id="cat" maxlength="35"></label><datalist id="cats"></datalist>
+<label>Livello<select id="level"><option value="1">1 · Facile</option><option value="2">2 · Medio</option><option value="3">3 · Difficile</option></select></label>
+<label>Domanda<textarea id="question" maxlength="230"></textarea></label>
+<label>Risposta esatta<input id="a0"></label><div id="wrong">Tre risposte errate<input id="a1"><input id="a2"><input id="a3"></div>
+<label id="upload">Foto JPG o PNG per Immagine, MP3 per Suono o Canzone · massimo 2 MB<input type="file" id="fileQ" accept="image/jpeg,image/png,audio/mpeg"></label><p id="hint"></p>
+<button id="save">Salva per le prossime sale</button></section>
+<details><summary>Backup domande e allegati</summary><button id="backup">Scarica archivio JSON</button><label>Ripristina archivio<input id="restore" type="file" accept=".json"></label></details>
+<button onclick="location.reload()">Esci dalla regia</button></main>
+<script>
+const el=id=>document.getElementById(id),type=()=>el('typeQ').value, data=()=>db.dati[type()];let db,key;
+async function api(obj){
+ const res=await fetch('/api/admin',{method:'POST',headers:{'X-Admin':key,'Content-Type':'application/json'},body:JSON.stringify(obj)});let j=await res.json();if(j.errore)throw Error(j.errore);return j
+}
+function error(x){el('msg').textContent=x.message}
+async function load(obj){
+ db=await api(obj);el('login').hidden=true;el('panel').hidden=false;
+ if(!type())Object.keys(db.dati).forEach(k=>el('typeQ').add(new Option(k,k)));
+ el('cats').replaceChildren(...Object.values(db.temi).map(x=>new Option(x,x)));
+ el('historyList').textContent=db.storico.map(x=>x[0]+' · '+x[1]+'\n🏆 '+x[2].join(' e ')+'\n'+x[3].map(c=>c.join(' · ')).join('\n')).join('\n\n')||'Ancora nessuna partita conclusa';
+ el('msg').textContent=obj.row||obj.importa?'Salvato. Apri una nuova sala su /tv.':'Per un quiz di famiglia crea una categoria e selezionala dal telefono.';
+ list()
+}
+el('login').onsubmit=e=>{e.preventDefault();key=btoa(unescape(encodeURIComponent(el('pw').value)));el('pw').value='';load({}).catch(error)}
+function list(){
+ const s=el('item');s.replaceChildren();
+ if(!['memoria','chi','film'].includes(type()))s.add(new Option('＋ Nuova domanda',data().length));
+ data().forEach((q,i)=>{if(q.domanda.toLowerCase().includes(el('filter').value.toLowerCase()))s.add(new Option((i+1)+' · '+q.domanda.slice(0,70),i))});edit()
+}
+function edit(){
+ const q=data()[el('item').value]||{},t=type(),v=t==='verofalso',simple=v||['stima','prezzo'].includes(t);
+ el('save').disabled=!el('item').value;el('cat').value=db.temi[q.categoria]||'Cultura generale';el('level').value=q.livello||1;el('question').value=q.domanda||'';
+ el('wrong').hidden=simple;el('upload').hidden=!['immagine','suono','canzone'].includes(t);el('fileQ').value='';
+ el('hint').textContent=v?'Scrivi vero o falso.':simple?'Inserisci un numero.':q.sequenza||'';
+ el('a0').value=q.giusta===undefined?'':v?q.giusta?'vero':'falso':q.giusta;
+ for(let i=1;i<4;i++)el('a'+i).value=(q.sbagliate||[])[i-1]||''
+}
+el('typeQ').onchange=()=>{el('filter').value='';list()};el('filter').oninput=list;el('item').onchange=edit
+el('save').onclick=async()=>{try{
+ const file=el('fileQ').files[0];if(file&&file.size>2000000)throw Error('Superati 2 MB');
+ const row={id:+el('item').value,tipo:type(),livello:+el('level').value,categoria:el('cat').value,domanda:el('question').value,risposte:(el('wrong').hidden?[0]:[0,1,2,3]).map(i=>el('a'+i).value.trim())};
+ if(file)row.file=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
+ await load({row})
+ }catch(x){error(x)}}
+el('backup').onclick=async()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify((await api({backup:true})).rows)],{type:'application/json'}));a.download='Quiz_backup.json';a.click()}
+el('restore').onchange=async e=>{try{if(confirm('Sostituire le personalizzazioni con il backup?'))await load({importa:JSON.parse(await e.target.files[0].text())})}catch(x){error(x)}}
+</script></html>

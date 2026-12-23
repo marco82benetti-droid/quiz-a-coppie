@@ -74,7 +74,15 @@ def mp3(t,nome="ugo"):
     finally:lock.release()
 
 def frase(s,idx):
+    import prove
     f=s['fase']
+    if f=='intro' and s['tipo'] in prove.nomi:return prove.nomi[s['tipo']]+'. '+prove.regole[s['tipo']]
+    if f=='esito' and s.get('commento'):return 'La risposta è '+s['risposta']+'. '+s['commento']
+    if f=='raffica':return 'Sessanta secondi! Vero o falso sul telefono. Venti punti per ogni centro, meno dieci per ogni errore!'
+    if f=='puntata':return ['Finalissima! Fate la vostra puntata!','Secondo round! Quanto rischiate?','Siamo a metà. Chi osa di più?','Penultima puntata. Fate i vostri conti!','Tutto si decide qui! Ultima puntata!'][s['num']-1]
+    if f=='duello':return s['quesito']
+    if f=='verdetto':return 'La risposta esatta è... '+s['soluzione']
+    if f=='finale' and s.get('finalisti'):s=dict(s,coppie=[c for c in s['coppie'] if c['id'] in s['finalisti']])
     n=s.get('num',1)-1
     def scegli(*testi):return testi[n%len(testi)]
     if f=='categoria':
@@ -121,7 +129,7 @@ def frase(s,idx):
                           f"Risposta esatta! {risposta}. Un applauso per {chi}!",
                           f"{chi}, che colpo! La risposta giusta è {risposta}.",
                           f"Proprio così, {chi}! {risposta}. Questa la sapevi!")
-        if s['tipo']=='stima':
+        if s['tipo'] in ('stima','prezzo'):
             primi=[c['nome'] for r in s['righe'] if r['primo'] for c in s['coppie'] if c['id']==r['cid']]
             return "Il numero giusto era "+risposta+". "+("Un applauso per "+' e '.join(primi)+"!" if primi else "La prossima, proviamo a indovinare!")
         bene=any(c['delta']>0 for c in s['coppie'])

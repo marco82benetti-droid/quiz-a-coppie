@@ -63,7 +63,7 @@ button,.scelte button{border:1px solid #88c9eb55;color:#fafcff;background:linear
 .temi small{display:block;font-weight:500;opacity:.88}
 #turnoTitolo{display:flex;justify-content:space-between;font-size:15px;color:#7ce6dd;margin-bottom:16px}
 #seleziona{margin:8px 0 0}.quanti{padding:10px 12px;border-radius:12px;font-size:15px;color:#a6f2e9;background:#123846;margin-top:16px}
-</style><style>
+details{padding:14px 12px;border:1px solid #406482;border-radius:16px;margin:12px 0;background:#112c47}summary{cursor:pointer;color:#86ece0;font-weight:bold}select{float:right;font:inherit;border-radius:7px}details label{display:block;min-height:36px;margin-top:12px}</style><style>
 #uscita{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:90;display:none;background:rgba(1,10,22,.86);align-items:center;justify-content:center;text-align:center;font:500 clamp(17px,2.1vw,38px)/1.4 system-ui;color:white}
 #uscita section{padding:1.4em;background:linear-gradient(140deg,#1b415d,#081a30);border:1px solid #6096af;border-radius:1em;width:92%;max-width:23em}
 #uscita h2{font-size:1.4em;margin:0 0 .4em}#uscita p{color:#c7deef;margin:.6em 0 1.4em}
@@ -73,7 +73,7 @@ button,.scelte button{border:1px solid #88c9eb55;color:#fafcff;background:linear
 #lascia{position:absolute;top:.8vh;right:2vw;z-index:5;font:700 2.25vh system-ui;border-radius:1vh;padding:.65vh 1vw;cursor:pointer}
 #menu{right:calc(4vw + 16vh)}
 #cima{position:sticky;top:0;z-index:4}#cima #esci{font-size:14px;padding:10px;margin-left:8px}
-</style></head><body>
+</style><style>.opz{counter-reset:lettera}.opz button{display:flex;align-items:center;text-align:left;gap:14px}.opz button:before{counter-increment:lettera;content:counter(lettera,upper-alpha);display:inline-block;background:linear-gradient(#fff0b0,#ffb346);color:#18203a;padding:6px 12px;border-radius:10px}</style></head><body>
 <div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="chiediUscita()">Esci dal gioco</button></div><div id="tempo"><i id="b"></i></div><div id="evento"><div id="nomeEvento"></div><div id="editor" hidden>
 <h2>Nome dello studio</h2>
 <div id="modelli"><button onclick="salvaNome(this.textContent)">Torneo di Natale</button><button onclick="salvaNome(this.textContent)">Sfida di Pasqua</button><button onclick="salvaNome(this.textContent)">Quiz a coppie</button><button id="altro" onclick="personalizza()">Personalizzato</button></div>
@@ -190,26 +190,61 @@ function temaClick(b){
  else manda({a:'config',tema:k})
 }
 function config(){var c=S.cfg;function g(t,k,o){return '<h2>'+t+'</h2><div class="scelte">'+o.map(function(x){
-  var si=k==='tipi'?c.tipi.indexOf(x[0])>=0:k==='tutorial'?c.tutorial===(x[0]==='si'):c[k]===x[0];
+  var si=k==='tipi'?c.tipi.indexOf(x[0])>=0:['tutorial','raffica','finalissima'].indexOf(k)>=0?c.tutorial===(x[0]==='si'):c[k]===x[0];
   return '<button aria-pressed="'+si+'" class="'+(si?'si':'')+'" onclick="scegli(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'}
  return (S.fase==='lobby'?g('Come si gioca','modo',[['coppie','In coppia'],['singoli','Da soli']]):'')+g('Spiega le regole prima di iniziare','tutorial',[['si','Sì'],['no','No']])+g('Livello','livello',[['bambini','Bambini'],['famiglia','Famiglia'],['adulti','Ragazzi e adulti'],['tutto','Tutto misto']])+
   g('Categorie delle domande','selezione',[['classica','Classica'],['personalizzata','Personalizzata'],['turno','A turno']])+
   '<p class="infoTemi">'+(c.selezione==='classica'?'Il gioco sceglie tra tutti gli argomenti.':c.selezione==='turno'?'A rotazione, chi è di turno sceglie in 15 secondi. Poi rispondono tutti.':'Seleziona uno o più argomenti per tutti. Le categorie in giallo sono attive.')+'</p>'+
   (c.selezione==='personalizzata'?elencoTemi(true):'')+
   g('Domande','n',[[10,'10'],[15,'15'],[20,'20'],[30,'30']])+
+  g('Raffica di 60 secondi','raffica',[['si','Sì'],['no','No']])+g('Finalissima a due','finalissima',[['si','Sì'],['no','No']])+'<p>Le due fasi extra usano domande generali del livello scelto.</p>'+
   g('Prove','tipi',S.tipi.map(function(t){return [t,PROVE[t]]}))+
   '<div class="quanti">'+(!totale()?'Seleziona almeno una categoria disponibile.':totale()<c.n?'Solo '+totale()+' domande disponibili su '+c.n+'. Aggiungi categorie o prove per giocarle tutte.':'Partita di '+c.n+' domande · '+totale()+' disponibili')+'</div>'}
 function scegli(k,v){var d={a:'config'};
- if(k==='selezione')d.selezione=v;else if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;else if(k==='modo')d.modo=v;else if(k==='tutorial')d.tutorial=v==='si';
+ if(k==='selezione')d.selezione=v;else if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;else if(k==='modo')d.modo=v;else if(['tutorial','raffica','finalissima'].indexOf(k)>=0)d[k]=v==='si';
  else{var t=S.cfg.tipi.slice(),i=t.indexOf(v);if(i>=0)t.splice(i,1);else t.push(v);if(!t.length)return errore('Lascia almeno una prova');d.tipi=t}
  manda(d)}
 var PROVE={prenota:'Prenota!',verofalso:'Vero o falso',stima:'Stima',immagine:'Immagine misteriosa',suono:'Che suono è?',film:'Indovina il film',chi:'Chi sono?'};
 function via(){if(!totale())return '<button disabled>Scegli una categoria</button>';return S.pronte<S.minimo?'<button disabled>Servono almeno 2 coppie</button>':'<button class="oro" onclick="manda({a:\'inizia\'})">'+(S.fase==='finale'?'Rivincita':'Inizia la partita')+'</button>'}
-function guida(){return S.capo?'<button class="oro" onclick="manda({a:\'avanti\'})">Avanti</button><button class="lin" onclick="manda({a:\'pausa\'})">'+(S.pausa?'Riprendi':'Pausa')+'</button><button class="lin" onclick="termina(this)">Termina partita</button>':''}
+function guida(){return S.capo?'<button class="oro" onclick="manda({a:\'avanti\'})">Avanti</button><button class="lin" onclick="termina(this)">Termina partita</button>':''}
 function salta(t){return S.capo?'<button class="lin" onclick="manda({a:\'salta\'})">'+t+'</button>':''}
 function termina(b){if(!terminaOk){terminaOk=true;b.textContent='Tocca ancora per terminare';setTimeout(function(){terminaOk=false;b.textContent='Termina partita'},3000)}else{terminaOk=false;manda({a:'termina'})}}
 function stima(){var t=$('num').value.replace(/[\s.]/g,'').replace(',','.');if(!/^\d+(\.\d+)?$/.test(t))return errore('Scrivi un numero');manda({a:'rispondi',v:+t})}
 function opzione(i){vibra(30);manda({a:'rispondi',v:S.opzioni[i]})}
+
+var COLORI=["#FF6B5E", "#4FA3FF", "#3DDC84", "#FFC629", "#C58BFF", "#FF8AD1", "#3FE0E0", "#FF9F45", "#B8E986", "#D9C7FF"];Object.assign(PROVE,{"canzone": "Indovina la canzone", "parola": "Completa la parola", "rebus": "Rebus", "ordine": "In ordine nel tempo", "memoria": "Memoria visiva", "differenze": "Trova le differenze", "prezzo": "Indovina il prezzo"});
+function recupera(){var p=prompt('Codice personale di rientro');if(p)manda({a:'recupera',pin:p.trim().toLowerCase()},function(r){salva(r.token);chiave=''})}
+function extra(){
+ var h='',f=S.fase;
+ if(S.pausa)return mezzo('In pausa','Il tempo è fermo');
+ if(f==='attesa')return mezzo('Sarà giusta?','Occhi sullo schermo');
+ if(f==='verdetto')return mezzo(e(S.soluzione),'Risposta esatta · '+S.punti+' punti');
+ if(['raffica','puntata','duello'].indexOf(f)<0)return null;
+ h='<h2>'+(f==='raffica'?'Raffica · +20 / −10':'Finalissima · '+S.num+'/5')+' · <span id="secondi"></span></h2>';
+ if(f!=='raffica'&&!S.ammesso)return h+mezzo('In finale',e(S.sfida));
+ if(S.inviato)return h+mezzo(f==='puntata'?'Puntata di '+S.posta:'Risposta inviata','Attendi il verdetto');
+ if(f==='puntata')return h+'<h1>Quanto rischi?</h1><p>Hai '+S.punti+' punti. Se indovini guadagni 100 punti più la puntata. Altrimenti perdi la puntata. In coppia decide il primo.</p><input type="number" id="rischio" min="0" max="'+S.punti+'" value="0"><button class="oro" onclick="punta()">Conferma</button>';
+ if(!S.quesito)return h+'Raffica completata!';
+ return h+'<h2>'+e(S.quesito)+'</h2>'+(S.scelte||['Vero','Falso']).map(function(x,i){return '<button onclick="speciale('+i+','+S.num+')">'+e(x)+'</button>'}).join('')
+}
+function punta(){var v=+$('rischio').value;if(v<0||v>S.punti||v%1||isNaN(v))return errore('Inserisci un numero intero da 0 a '+S.punti);manda({a:'speciale',n:S.num,v:v})}
+function speciale(i,n){manda({a:'speciale',n:n,v:S.scelte?S.scelte[i]:i===0})}
+function volume(){manda({a:'volume',v:[0,1,2].map(function(i){return +$('vol'+i).value})})}
+function look(){manda({a:'look',v:S.look.map(function(x,i){return +$('l'+i).value}),colore:$('tinta').value})}
+function opzioniLook(){
+ return '<details id="guardaroba"><summary>Personalizza il concorrente</summary>'+['Capelli|Originali|Castani|Biondi','Occhiali|Originali|Neri|Blu','Giacca|Originale|Squadra|Elegante','Esultanza|Salto|Danza|Inchino','Accessorio|Nessuno|Stella|Cuore'].map(function(str,i){var a=str.split('|');return '<label>'+a.shift()+' <select id="l'+i+'">'+a.map(function(x,k){return '<option value="'+k+'" '+(S.look[i]===k?'selected':'')+'>'+x+'</option>'}).join('')+'</select></label>'}).join('')+'<label>Colore squadra <select id="tinta">'+COLORI.map(function(x,i){return '<option value="'+x+'" '+(x===S.colore?'selected':'')+'>'+['Corallo','Blu','Verde','Oro','Viola','Rosa','Turchese','Arancio','Lime','Lilla'][i]+'</option>'}).join('')+'</select></label><button onclick="look()">Applica sul palco</button></details>'
+}
+function pannello(h){
+ var aperto=$('regiaTel')&&$('regiaTel').open;
+ if(S.poteri&&!S.pausa)h+='<h2>Jolly · '+S.rimasti+' rimasti</h2><div class="scelte">'+S.poteri.map(function(v){return '<button onclick="manda({a:\'potere\',v:\''+v+'\'})">'+({meta:'50 e 50',doppio:'Punti ×2',scudo:'Scudo',tempo:'+5 secondi',cambio:'Cambia domanda'})[v]+'</button>'}).join('')+'</div><p>'+S.attivi.map(function(x){return {scudo:'Scudo attivo',doppio:'Punti doppi',tempo:'Tempo esteso',meta:'Due eliminate'}[x]}).join(' · ')+'</p>';
+ if(S.fase==='lobby')h=opzioniLook()+h;
+ if(S.fase==='finale')h+='<p>🏅 '+S.centri+' risposte esatte individuali '+(S.posto===1?'🏆':'')+'</p>';
+ if(S.capo){
+ var pausa=S.durata?'<button class="lin" onclick="manda({a:\'pausa\'})">'+(S.pausa?'▶ Riprendi':'Ⅱ Pausa')+'</button>':'';
+ h+=pausa+'<details id="regiaTel" '+(aperto?'open':'')+'><summary>Regia TV</summary>'+['Voce','Musica','Effetti'].map(function(x,i){return '<label>'+x+'<input type="range" min="0" max="100" id="vol'+i+'" value="'+S.vol[i]+'" onchange="volume()"></label>'}).join('')+'<button onclick="if(confirm(\'Interrompere per tutti e tornare in sala?\'))manda({a:\'reset\'})">Torna in sala</button></details>'}
+ return h+'<p style="font-size:14px">Rientro personale · '+e(S.pin)+'</p>'
+}
+setInterval(function(){if($('secondi'))$('secondi').textContent=Math.max(0,Math.ceil((fineT-Date.now())/1000))+' s'},150)
 
 function disegna(){
  var h='';
@@ -218,12 +253,12 @@ function disegna(){
   if(cercato){cercato=false;errore('Nessuna partita con questo codice')}return}
  cercato=false;
  if(S.fuori){
-  if(S.fase!=='lobby'){modo='';$('v').innerHTML=mezzo('Partita in corso','Attendi il ritorno in sala.', '<button class="lin" onclick="dimentica()">Cambia sala</button>');return}
+  if(S.fase!=='lobby'){modo='';$('v').innerHTML=mezzo('Partita in corso','Hai già giocato?', '<button class="lin" onclick="recupera()">Rientra con codice personale</button><button onclick="dimentica()">Cambia sala</button>');return}
   var mm=S.vuota?MODO:S.singoli?'singoli':'coppie';if(!S.vuota)MODO=mm;
-  if(modo!=='entra'+mm+S.vuota){var pn=$('nome')?$('nome').value:'';modo='entra'+mm+S.vuota;$('v').innerHTML='<h1>Entra in gara</h1><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><h2>Scegli il tuo volto</h2><div id="volti"></div>'+(S.vuota?'<h2>Come si gioca?</h2><div class="scelte"><button class="'+(mm==='coppie'?'si':'')+'" onclick="modoIngresso(\'coppie\')">In coppia</button><button class="'+(mm==='singoli'?'si':'')+'" onclick="modoIngresso(\'singoli\')">Da soli</button></div>':'')+'<div id="lista"></div>'+(mm==='singoli'?'<button class="oro" onclick="entra()">Entra</button>':'<h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>')+'<button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>';$('nome').value=pn;disegnaVolti()}
+  if(modo!=='entra'+mm+S.vuota){var pn=$('nome')?$('nome').value:'';modo='entra'+mm+S.vuota;$('v').innerHTML='<h1>Entra in gara</h1><button class="lin" onclick="recupera()">Rientra con codice personale</button><label for="nome">Il tuo nome</label><input id="nome" maxlength="14" autocomplete="off"><h2>Scegli il tuo volto</h2><div id="volti"></div>'+(S.vuota?'<h2>Come si gioca?</h2><div class="scelte"><button class="'+(mm==='coppie'?'si':'')+'" onclick="modoIngresso(\'coppie\')">In coppia</button><button class="'+(mm==='singoli'?'si':'')+'" onclick="modoIngresso(\'singoli\')">Da soli</button></div>':'')+'<div id="lista"></div>'+(mm==='singoli'?'<button class="oro" onclick="entra()">Entra</button>':'<h2 style="margin-top:28px">Crea una coppia nuova</h2><input id="nc" maxlength="18" autocomplete="off" aria-label="Nome della coppia" placeholder="Nome della coppia"><button class="oro" onclick="entra()">Crea ed entra</button>')+'<button class="lin" style="margin-top:28px" onclick="dimentica()">Esci</button>';$('nome').value=pn;disegnaVolti()}
   $('lista').innerHTML=elencoCoppie();return}
  modo='';
- if(S.fase==='lobby'){
+ var ex=extra();if(ex!==null)h=ex;else if(S.fase==='lobby'){
   h='<h1>Ci sei, '+e(S.nome)+'!</h1><p>'+(S.singoli?'Giochi da solo contro tutti.':S.compagno?'Giochi con '+e(S.compagno)+'.':'Aspetti il tuo compagno: può unirsi a “'+e(S.coppia)+'”. Puoi giocare anche senza.')+'</p>';
   if(S.capo){h+=config()+via();if(S.altri.length){h+='<h2>Giocatori</h2>';S.altri.forEach(function(x){h+='<div class="via"><span>'+e(x.nome)+'</span><button class="lin" onclick="manda({a:\'rimuovi\',id:'+x.id+'})">Rimuovi</button></div>'})}}
   else h+='<div class="mezzo"><p>'+e(S.guida)+' farà partire il gioco. Tieni d’occhio lo schermo!</p></div>';
@@ -247,12 +282,12 @@ function disegna(){
   h='<div class="mezzo"><button id="pulsante"'+(no?' disabled':'')+'>'+(S.bloccato?'Fuori gioco':S.fase==='intro'?'Pronti…':'Premi!')+'</button><p style="margin-top:44px">'+(S.bloccato?(S.singoli?'Hai già sbagliato questa':'Avete già sbagliato questa'):S.tipo==='suono'?'Ascolta bene!':S.tipo==='prenota'?'La domanda è sullo schermo':'Prima indovini, più punti fai')+'</p></div>'+(S.fase==='intro'&&S.prima?salta('Salta le regole'):'');
  }else if(S.fase==='intro'){h=mezzo(S.tipo==='stima'?'Stima':'Vero o falso','Guarda lo schermo',S.prima?salta('Salta le regole'):'');
  }else if(S.fase==='prenotato'){
-  if(S.tocca){h='<h1>Tocca a te!</h1><div class="opz">';S.opzioni.forEach(function(o,i){h+='<button onclick="opzione('+i+')">'+e(o)+'</button>'});h+='</div>'}
+  if(S.tocca){h='<h1>Tocca a te!</h1><div class="opz">';S.opzioni.forEach(function(o,i){if(o===null){h+='<button disabled>—</button>';return}h+='<button onclick="opzione('+i+')">'+e(o)+'</button>'});h+='</div>'}
   else h=mezzo('Risponde '+e(S.chi),'Se sbaglia, preparati a premere');
  }else if(S.fatto){h=mezzo(e(S.mia),'Risposta inviata');
  }else if(S.tipo==='verofalso'){h='<button class="vf vero" onclick="vibra(30);manda({a:\'rispondi\',v:true})">Vero</button><button class="vf falso" onclick="vibra(30);manda({a:\'rispondi\',v:false})">Falso</button>';
  }else{h='<h1>La tua stima</h1><p>La domanda è sullo schermo.'+(S.compagno?' Conta la media tra te e il tuo compagno.':'')+'</p><label for="num">'+(S.unita?'In '+e(S.unita):'Numero')+'</label><input id="num" inputmode="decimal" autocomplete="off" maxlength="16" style="font-size:36px" onkeydown="if(event.keyCode===13)stima()"><button class="oro" onclick="stima()">Conferma</button>'}
- $('v').innerHTML=h;if(S.fase==='categoria')window.scrollTo(0,0);
+ $('v').innerHTML=pannello(h);if(S.fase==='categoria')window.scrollTo(0,0);
  var p=$('pulsante');
  if(p&&!p.disabled){var giu=function(v){v.preventDefault();if(p.disabled)return;p.disabled=true;vibra(60);manda({a:'prenota'})};
   p.addEventListener(window.PointerEvent?'pointerdown':'touchstart',giu);p.addEventListener('click',giu)}
