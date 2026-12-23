@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #4FA3FF;outline-offse
 #err{position:fixed;left:18px;right:18px;bottom:24px;background:#fff;color:#A3101F;font-weight:700;padding:14px;border-radius:12px;display:none;text-align:center}
 .via{display:flex;align-items:center;justify-content:space-between;padding:4px 0}.via button{width:auto;margin:0;padding:8px 14px;font-size:15px}
 #cima{align-items:center}#cima span{flex:1}#esci{width:auto;margin:0 0 0 14px;padding:8px 14px;font-size:16px;background:#150B3B;color:#fff;border-radius:10px;flex:none}
-body{font:500 17px/1.4 system-ui;background:radial-gradient(ellipse at 20% 0%,#174967,transparent 60%),linear-gradient(#0a213c,#061424) fixed}
+body{font:500 17px/1.4 system-ui;background:radial-gradient(ellipse at 20% 0%,#174967,transparent 60%),linear-gradient(#0a213c,#061424) no-repeat #061424}
 #v{padding:24px 22px 32px}
 #v>h1:first-child:before{content:'STUDIO  07';font:800 13px system-ui;display:block;letter-spacing:.22em;color:#76eada;margin-bottom:14px}
 p{color:#c6d9e8}h1{letter-spacing:-.04em}input{background:#07192d;color:white;border:1px solid #7092ab;box-shadow:inset 0 3px 6px #0005}input::placeholder{color:#a7bac9}
@@ -47,6 +47,13 @@ button,.scelte button{border:1px solid #88c9eb55;color:#fafcff;background:linear
 #volti{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 #volti button{margin:0;padding:0 0 100%;height:0;background:#1a3b54 url(/volti.png?ed=toy1);background-size:300% 300%;border:none;border-radius:15%;box-shadow:0 0 0 1px #badfff55}
 #volti button[aria-pressed=true]{box-shadow:0 0 0 3px #ffd17a;background-color:#176e78}
+.infoTemi{font-size:15px;line-height:1.4;margin:8px 0;color:#b9dbe5}
+.temi button{position:relative;text-align:left;min-height:54px;font-size:15px;padding:11px 8px 11px 15px;border-radius:12px}
+.temi button:before{content:"";position:absolute;left:4px;top:20%;bottom:20%;width:3px;border-radius:4px;background:#66d6cf}
+.temi button.si:before{background:#755120}
+.temi small{display:block;font-weight:500;opacity:.88}
+#turnoTitolo{display:flex;justify-content:space-between;font-size:15px;color:#7ce6dd;margin-bottom:16px}
+#seleziona{margin:8px 0 0}.quanti{padding:10px 12px;border-radius:12px;font-size:15px;color:#a6f2e9;background:#123846;margin-top:16px}
 </style></head><body>
 <div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="esci(this)">Esci</button></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
 <div id="err" role="alert"></div>
@@ -85,18 +92,41 @@ function elencoCoppie(){var h='',lib=S.singoli?[]:S.coppie.filter(function(c){re
  if(lib.length)h+='<h2>Unisciti a chi ti aspetta</h2>';
  lib.forEach(function(c){h+='<button class="cop" onclick="entra('+c.id+')"><i style="background:'+c.colore+'"></i><span>'+e(c.nome)+'<small>con '+e(c.membri[0]||'nessuno')+'</small></span></button>'});
  return h}
+function totale(){
+ var c=S.cfg;
+ return Object.keys(S.conteggi).reduce(function(n,k){
+ return n+(c.selezione!=='personalizzata'||c.temi.indexOf(k)>=0?S.conteggi[k]:0)
+ },0)
+}
+function elencoTemi(personale){
+ var tutti=personale?S.conteggi:S.opzioniTemi;
+ return '<div class="scelte temi">'+Object.keys(tutti).map(function(k){
+ var on=personale&&S.cfg.temi.indexOf(k)>=0;
+ return '<button data-tema="'+k+'" class="'+(on?'si':'')+'" '+(personale?'aria-pressed="'+on+'" ':'')+'onclick="temaClick(this)">'+
+ e(personale?S.etichette[k]:tutti[k])+(personale?'<small>'+tutti[k]+(tutti[k]===1?' domanda':' domande')+'</small>':'')+'</button>'
+ }).join('')+'</div>'
+}
+function temaClick(b){
+ var k=b.getAttribute('data-tema');
+ if(S.fase==='categoria')manda({a:'categoria',tema:k,turno:S.turno});
+ else manda({a:'config',tema:k})
+}
 function config(){var c=S.cfg;function g(t,k,o){return '<h2>'+t+'</h2><div class="scelte">'+o.map(function(x){
   var si=k==='tipi'?c.tipi.indexOf(x[0])>=0:k==='tutorial'?c.tutorial===(x[0]==='si'):c[k]===x[0];
   return '<button aria-pressed="'+si+'" class="'+(si?'si':'')+'" onclick="scegli(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'}
  return (S.fase==='lobby'?g('Come si gioca','modo',[['coppie','In coppia'],['singoli','Da soli']]):'')+g('Spiega le regole prima di iniziare','tutorial',[['si','Sì'],['no','No']])+g('Livello','livello',[['bambini','Bambini'],['famiglia','Famiglia'],['adulti','Ragazzi e adulti'],['tutto','Tutto misto']])+
+  g('Categorie delle domande','selezione',[['classica','Classica'],['personalizzata','Personalizzata'],['turno','A turno']])+
+  '<p class="infoTemi">'+(c.selezione==='classica'?'Il gioco sceglie tra tutti gli argomenti.':c.selezione==='turno'?'A rotazione, chi è di turno sceglie in 15 secondi. Poi rispondono tutti.':'Seleziona uno o più argomenti per tutti. Le categorie in giallo sono attive.')+'</p>'+
+  (c.selezione==='personalizzata'?elencoTemi(true):'')+
   g('Domande','n',[[10,'10'],[15,'15'],[20,'20'],[30,'30']])+
-  g('Prove','tipi',S.tipi.map(function(t){return [t,PROVE[t]]}))}
+  g('Prove','tipi',S.tipi.map(function(t){return [t,PROVE[t]]}))+
+  '<div class="quanti">'+(!totale()?'Seleziona almeno una categoria disponibile.':totale()<c.n?'Solo '+totale()+' domande disponibili su '+c.n+'. Aggiungi categorie o prove per giocarle tutte.':'Partita di '+c.n+' domande · '+totale()+' disponibili')+'</div>'}
 function scegli(k,v){var d={a:'config'};
- if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;else if(k==='modo')d.modo=v;else if(k==='tutorial')d.tutorial=v==='si';
+ if(k==='selezione')d.selezione=v;else if(k==='n')d.n=+v;else if(k==='livello')d.livello=v;else if(k==='modo')d.modo=v;else if(k==='tutorial')d.tutorial=v==='si';
  else{var t=S.cfg.tipi.slice(),i=t.indexOf(v);if(i>=0)t.splice(i,1);else t.push(v);if(!t.length)return errore('Lascia almeno una prova');d.tipi=t}
  manda(d)}
 var PROVE={prenota:'Prenota!',verofalso:'Vero o falso',stima:'Stima',immagine:'Immagine misteriosa',suono:'Che suono è?',film:'Indovina il film',chi:'Chi sono?'};
-function via(){return S.pronte<S.minimo?'<button disabled>Servono almeno 2 coppie</button>':'<button class="oro" onclick="manda({a:\'inizia\'})">'+(S.fase==='finale'?'Rivincita':'Inizia la partita')+'</button>'}
+function via(){if(!totale())return '<button disabled>Scegli una categoria</button>';return S.pronte<S.minimo?'<button disabled>Servono almeno 2 coppie</button>':'<button class="oro" onclick="manda({a:\'inizia\'})">'+(S.fase==='finale'?'Rivincita':'Inizia la partita')+'</button>'}
 function guida(){return S.capo?'<button class="oro" onclick="manda({a:\'avanti\'})">Avanti</button><button class="lin" onclick="manda({a:\'pausa\'})">'+(S.pausa?'Riprendi':'Pausa')+'</button><button class="lin" onclick="termina(this)">Termina partita</button>':''}
 function salta(t){return S.capo?'<button class="lin" onclick="manda({a:\'salta\'})">'+t+'</button>':''}
 function termina(b){if(!terminaOk){terminaOk=true;b.textContent='Tocca ancora per terminare';setTimeout(function(){terminaOk=false;b.textContent='Termina partita'},3000)}else{terminaOk=false;manda({a:'termina'})}}
@@ -123,6 +153,10 @@ function disegna(){
  }else if(S.fase==='finale'){
   h='<div class="mezzo"><h1>'+(S.singoli&&S.pronte===1?'Partita finita!':S.posto===1?(S.singoli?'Hai vinto!':'Avete vinto!'):S.posto+'º posto')+'</h1><div class="num">'+S.punti+'</div><p>punti</p></div>';
   if(S.capo)h+=via()+'<button class="lin" onclick="manda({a:\'sala\'})">Cambia giocatori o impostazioni</button>';
+ }else if(S.fase==='categoria'){
+  h='<div id="turnoTitolo">Domanda '+S.num+' di '+S.tot+'<b id="tempoTema">15 s</b></div>';
+  if(S.tocca)h+='<h1>Tocca a te!</h1><p>Scegli la categoria. Rispondono tutti.</p>'+elencoTemi(false)+'<p class="infoTemi">Allo scadere, la categoria viene estratta a sorte.</p>';
+  else h+=mezzo('Sceglie '+e(S.sceglie),'Preparati, poi rispondono tutti!');
  }else if(S.fase==='tutorial'){
   h=mezzo('Guarda lo schermo',e(S.titolo)+' · '+(S.si+1)+' di '+S.sn,S.capo?'<button class="oro" onclick="manda({a:\'avanti\'})">Avanti</button>'+salta('Salta le regole'):'');
  }else if(S.fase==='presenta'){
@@ -140,7 +174,7 @@ function disegna(){
  }else if(S.fatto){h=mezzo(e(S.mia),'Risposta inviata');
  }else if(S.tipo==='verofalso'){h='<button class="vf vero" onclick="vibra(30);manda({a:\'rispondi\',v:true})">Vero</button><button class="vf falso" onclick="vibra(30);manda({a:\'rispondi\',v:false})">Falso</button>';
  }else{h='<h1>La tua stima</h1><p>La domanda è sullo schermo.'+(S.compagno?' Conta la media tra te e il tuo compagno.':'')+'</p><label for="num">'+(S.unita?'In '+e(S.unita):'Numero')+'</label><input id="num" inputmode="decimal" autocomplete="off" maxlength="16" style="font-size:36px" onkeydown="if(event.keyCode===13)stima()"><button class="oro" onclick="stima()">Conferma</button>'}
- $('v').innerHTML=h;
+ $('v').innerHTML=h;if(S.fase==='categoria')window.scrollTo(0,0);
  var p=$('pulsante');
  if(p&&!p.disabled){var giu=function(v){v.preventDefault();if(p.disabled)return;p.disabled=true;vibra(60);manda({a:'prenota'})};
   p.addEventListener(window.PointerEvent?'pointerdown':'touchstart',giu);p.addEventListener('click',giu)}
@@ -160,7 +194,7 @@ function aggiorna(){clearTimeout(timer);if(inCorso){timer=setTimeout(aggiorna,60
    disegna()}
   timer=setTimeout(aggiorna,S.senza_partita?3000:20)};
  x.send()}
-setInterval(function(){var r=S&&S.durata&&!S.pausa&&!S.fuori?Math.max(0,fineT-Date.now())/S.durata/10:0;$('b').style.width=Math.min(100,r)+'%'},100);
+setInterval(function(){if($('tempoTema'))$('tempoTema').textContent=Math.max(0,Math.ceil((fineT-Date.now())/1000))+' s';var r=S&&S.durata&&!S.pausa&&!S.fuori?Math.max(0,fineT-Date.now())/S.durata/10:0;$('b').style.width=Math.min(100,r)+'%'},100);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)aggiorna()});
 aggiorna();
 </script></body></html>

@@ -1,39 +1,51 @@
-QUIZ A COPPIE • MINIATURE | GITHUB E RENDER
+QUIZ A COPPIE • VERSIONE LEGGERA PER GITHUB E RENDER
 
 1. Estrai lo ZIP sul PC. Lascia media.zip compresso.
-2. Nella radice del repository GitHub del quiz, dove si trova quiz_server.py,
-   carica il contenuto estratto, inclusa la cartella web, mantenendo i nomi
-   e le sottocartelle. Non caricare il solo archivio o una cartella esterna.
-   Conferma le modifiche sul ramo collegato a Render. Se hai modificato
-   domande.json o media.zip dopo la versione allegata, conserva le tue copie.
-3. Il servizio Render esistente usa questi comandi
-   Build   pip install -r requirements.txt
-   Start   python quiz_server.py
-   Se il deploy automatico è disabilitato, distribuisci l'ultimo commit.
-   Non occorre creare un secondo servizio. Il riavvio azzera le partite.
-4. Controlla che nei log compaia “Voce italiana pronta”.
-   Sul tuo indirizzo Render apri /demo per la prova, /tv per la TV e /
-   sui telefoni. Usa il QR della TV. Il primo telefono conduce la partita.
-5. Con il telecomando premi OK su Attiva audio e schermo intero.
-   Dal menu prova il verso del cane e la voce italiana del server.
-   Se il browser del televisore non riproduce gli MP3, apri sul PC
-   lo stesso indirizzo Render seguito da /tv?c=ABCD e sostituisci ABCD
-   con il codice della sala. Premi Invio e lascia aperta la scheda.
+2. In GitHub, nella cartella che contiene quiz_server.py, seleziona
+   Add file > Upload files. Trascina insieme i 9 file e le due cartelle
+   web e voci. Controlla che web/tv.html e voci/ugo.json siano al loro posto.
+   Conferma con Commit changes sul ramo collegato a Render.
+   Se hai domande personalizzate sul sito, conservale prima di sostituire
+   domande.json. Non serve eliminare i vecchi file delle voci.
+3. Il servizio usa python quiz_server.py come Start Command.
+   Il Build Command consigliato è
+   pip install -r requirements.txt && python scarica_voci.py
+   Se usi già pip install -r requirements.txt, puoi lasciarlo invariato.
+   Il gioco scarica i modelli mancanti al primo utilizzo della voce.
+   Se non hai il deploy automatico, avvia il deploy dell'ultimo commit.
+4. Attendi il messaggio Voce italiana pronta ugo nei log. Apri /tv
+   sul televisore e premi OK per attivare l'audio. Usa Menu > Prova voce.
+   La demo è disponibile su /demo e il telefono usa la pagina principale.
 
-I due file voce_it_1.bin e voce_it_2.bin contengono il modello vocale.
-Sono entrambi necessari, insieme alla configurazione .onnx.json.
-Il server li riunisce in memoria. Non servono programmi Windows sulla TV.
-Per l'uso del gioco sono necessari anche test.mp3 e volti.png in web.
-L'animazione usa ritratti con aspetto tridimensionale, battiti di palpebre
-e reazioni ai punti. La voce sintetica è quella del quiz.
+Il pacchetto contiene tutti i file del gioco e le configurazioni vocali.
+I due modelli vengono scaricati da Hugging Face sul server, senza inviare
+nomi o domande. Il primo avvio può richiedere più tempo. Se il download
+fallisce resta disponibile la voce italiana del dispositivo, se installata.
 
-PERSONAGGI E VOCE
-I ritratti sono animati in 2D con resa 3D. I concorrenti battono le palpebre
-e reagiscono alle diverse fasi. Il conduttore segue il volume della voce
-del server ogni 50 ms, senza riconoscimento dei singoli fonemi. Con la voce
-del dispositivo il ritmo della bocca è simulato. Gli otto ritratti sono
-riutilizzabili. La sintesi avviene sul server del quiz, senza invio a servizi
-vocali esterni. La voce è sintetica e può sbagliare pronuncia o accenti.
-Modello Piper it_IT-riccardo-x_low. Vedi MODEL_CARD e la fonte
-https://huggingface.co/rhasspy/piper-voices/tree/main/it/it_IT/riccardo/x_low
-Il file test.mp3 è una copia del verso del cane in media.zip (CREDITI.txt).
+VOCI DEL QUIZ
+
+Nel menu della TV premi Cambia voce per alternare Ugo, Giorgio e, quando
+disponibile, la sintesi italiana del dispositivo. Ogni cambio riproduce un
+esempio. La preferenza resta sul dispositivo se il browser consente il
+salvataggio. Prova voce ripete il saluto. Ugo è la scelta iniziale.
+La prima riproduzione dopo un cambio può richiedere qualche secondo.
+
+CATEGORIE DELLE DOMANDE
+
+Il primo giocatore seleziona la modalità sul telefono prima di iniziare.
+Classica è la modalità iniziale e usa tutti gli argomenti disponibili.
+Personalizzata permette di scegliere una o più categorie per tutti.
+A turno alterna i giocatori o le squadre nell'ordine di ingresso. In una
+coppia vale la prima scelta ricevuta da uno dei due telefoni. Dopo 15 secondi
+il gioco sorteggia una delle categorie ancora disponibili. Tutti partecipano
+alla domanda secondo le regole della prova. Le squadre offline vengono saltate.
+La demo automatica parte in modalità classica.
+
+Il livello e le prove limitano le categorie disponibili. Se cambi questi
+filtri controlla di nuovo le selezioni in giallo. La partita si accorcia
+se ci sono meno domande del numero richiesto. Non si ripete la stessa
+scheda nella partita. L'ultima domanda vale doppio.
+
+Il campo categoria in domande.json accetta sport, geografia, storia, scienza,
+cinema, musica, natura, cucina, videogiochi, cultura, curiosita.
+

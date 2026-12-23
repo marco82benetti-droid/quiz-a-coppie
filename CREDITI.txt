@@ -1,0 +1,17 @@
+Voci italiane per Piper
+
+Giorgio • kirys79, Piper Italiano, speaker 8181
+https://huggingface.co/kirys79/piper_italiano/tree/main/Giorgio
+giorgio-epoch=5028-step=1098436.onnx e relativo JSON
+
+Ugo • Einrich99, PiperTTS UGO Italian
+https://huggingface.co/Einrich99/PiperTTS-UGO-Italian/tree/main/medium
+it_IT-ugo-medium.onnx e relativo JSON
+
+Entrambi i modelli sono distribuiti con licenza Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+I modelli originali sono scaricati direttamente da Hugging Face. I file di configurazione sono rinominati. Le anteprime usano le
+voci sintetiche per riprodurre le battute del quiz.
+
+Il verso in web/test.mp3 proviene da media.zip, che contiene i crediti degli
+altri materiali del gioco.
