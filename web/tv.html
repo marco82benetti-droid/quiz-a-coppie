@@ -196,11 +196,21 @@ body.lobby .tab h1:before{content:'STUDIO   07     /     SALA D’ATTESA';displa
 .tematica div:nth-child(3n+2) i{background:#ffcf77}.tematica div:nth-child(3n) i{background:#bca2ff}
 .turnista{font-size:5.1vh;line-height:1.16;margin-top:1.5vh;overflow-wrap:anywhere}
 .tematica+p{font-size:2.35vh;color:#cbe1ef}
+</style><style>
+#uscita{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:90;display:none;background:rgba(1,10,22,.86);align-items:center;justify-content:center;text-align:center;font:500 clamp(17px,2.1vw,38px)/1.4 system-ui;color:white}
+#uscita section{padding:1.4em;background:linear-gradient(140deg,#1b415d,#081a30);border:1px solid #6096af;border-radius:1em;width:92%;max-width:23em}
+#uscita h2{font-size:1.4em;margin:0 0 .4em}#uscita p{color:#c7deef;margin:.6em 0 1.4em}
+#uscita button{display:block;width:100%;margin:.65em 0 0;padding:.76em;background:#244660;color:white;border:1px solid #698ba5;border-radius:.65em;font:700 1em system-ui;cursor:pointer}
+#uscita #conferma,#lascia,#cima #esci{background:#a8213a;border:1px solid #ff8c91;color:white}
+#uscita button:focus,#lascia:focus{outline:3px solid #ffdb8d;outline-offset:3px}
+#lascia{position:absolute;top:.8vh;right:2vw;z-index:5;font:700 2.25vh system-ui;border-radius:1vh;padding:.65vh 1vw;cursor:pointer}
+#menu{right:calc(4vw + 16vh)}
+#cima{position:sticky;top:0;z-index:4}#cima #esci{font-size:14px;padding:10px;margin-left:8px}
 </style></head><body class="lobby">
 <div id="studio"><div id="sipario"></div><div id="ombra"></div><div class="faro"></div><div class="faro"></div><div class="faro"></div><div class="faro"></div><div id="pavimento"></div></div>
 <canvas id="cielo"></canvas>
 <div id="off">Collegamento perso: controllo la connessione…</div>
-<button id="menu" onclick="apriMenu()">Menu</button>
+<button id="lascia" onclick="chiediUscita()">Esci dal gioco</button><button id="menu" onclick="apriMenu()">Menu</button>
 <div id="velo" role="dialog" aria-label="Menu"><h1>Menu</h1><p id="alternativa" style="font-size:2.4vh;color:#81f1dc;margin-bottom:1vh"></p>
 <button onclick="chiudiMenu()">Continua<small>Torna al gioco</small></button>
 <button onclick="prova(false)">Prova audio · verso del cane</button>
@@ -209,12 +219,47 @@ body.lobby .tab h1:before{content:'STUDIO   07     /     SALA D’ATTESA';displa
 <button id="bmus" onclick="cambiaMusica()"></button>
 <button id="bvoce" onclick="cambiaVoce()"></button>
 <button onclick="comando('tv_sala')">Ricomincia<small>Stessi giocatori, punti azzerati: si torna alla sala d’attesa</small></button>
-<button onclick="comando('tv_chiudi')">Chiudi la partita<small>Tutti i telefoni escono e compare un codice nuovo</small></button></div>
+<button onclick="chiediUscita()">Esci dal gioco<small>Chiudi la sala per tutti</small></button></div>
 <div id="cond" aria-hidden="true"><div id="ritratto"><canvas id="labbra" width="192" height="104"></canvas></div><div id="podio"><i></i> STUDIO 07</div></div>
 <audio id="lettore" preload="none" playsinline></audio><div id="avviso" role="status"></div>
 <div id="fumetto" aria-live="polite"></div>
 <div id="scena"></div><div id="barra"><i id="b"></i></div><div id="leggii"></div>
-<script>
+<div id="uscita" role="dialog" aria-modal="true" aria-labelledby="titUscita"><section><h2 id="titUscita">Vuoi uscire dal gioco?</h2><p id="spiega">La partita finirà per tutti e il codice della sala non sarà più valido.</p><button id="annulla" onclick="resta()">Continua a giocare</button><button id="conferma" onclick="esciOra()">Chiudi per tutti</button></section></div><script>
+var inUscita=false,origine=null;
+function el(id){return document.getElementById(id)}
+function chiediUscita(){
+ origine=document.activeElement;
+ if(typeof fisso!=='undefined'&&fisso){el('spiega').textContent='La partita continuerà sugli altri dispositivi.';el('conferma').textContent='Scollega lo schermo'}
+ el('uscita').style.display='flex';el('annulla').focus()
+}
+function resta(){if(inUscita)return;el('uscita').style.display='none';if(origine)origine.focus()}
+document.addEventListener('keydown',function(ev){
+ if(el('uscita').style.display!=='flex')return;
+ ev.stopImmediatePropagation();
+ var k=ev.keyCode;
+ if(k===27||k===461||k===10009){ev.preventDefault();resta()}
+ if(k===9||(k>=37&&k<=40)){ev.preventDefault();el(document.activeElement===el('annulla')?'conferma':'annulla').focus()}
+},true);
+function esciOra(){
+ if(inUscita)return;
+ inUscita=true;
+ el('conferma').disabled=true;
+ function fallita(){inUscita=false;el('conferma').disabled=false;el('spiega').textContent='Chiusura non confermata. Controlla la connessione e riprova.';el('annulla').focus()}
+ function invia(d,ok,token){
+ var x=new XMLHttpRequest();x.open('POST','/api/azione');x.timeout=9000;
+ x.setRequestHeader('Content-Type','application/json');if(token)x.setRequestHeader('X-Token',token);
+ x.onerror=x.ontimeout=fallita;x.onload=function(){if(x.status===200)ok();else fallita()};x.send(JSON.stringify(d))}
+ if(fisso){location.replace('/fine?schermo');return}
+ if(!cod||!chiaveTv){fallita();return}
+ invia({a:'tv_chiudi',c:cod,chiave:chiaveTv},fineTv)
+}
+var terminata=false;
+function fineTv(){if(terminata)return;terminata=true;
+ try{if(localStorage.getItem('quiz_tv')===cod){localStorage.removeItem('quiz_tv');localStorage.removeItem('quiz_tv_chiave')}}catch(z){}
+ try{fermaClip();if(audio)audio.suspend()}catch(z){}
+ location.replace(fisso?'/fine?schermo':'/fine')
+}
+
 // Scritto in JavaScript "vecchio stile" apposta: i browser delle smart TV sono spesso datati.
 var NOMI={prenota:'Prenota!',verofalso:'Vero o falso',stima:'Stima',immagine:'Immagine misteriosa',suono:'Che suono è?',film:'Indovina il film',chi:'Chi sono?'};
 var REGOLE={prenota:'Il primo che preme il pulsante risponde per la coppia. Se sbaglia, perde 50 punti e tocca agli altri.',
@@ -604,7 +649,7 @@ function volo(){
 
 /* ---------- collegamento ---------- */
 var perse=0,ultimo=0;
-function giro(){get('/api/tv?c='+cod+'&k='+(S?S.k:''),function(d){if(d.senza_partita)return crea();perse=0;$('off').style.display='none';S=d;fineT=Date.now()+d.resta;disegnaSe();regia();setTimeout(giro,20)},
+function giro(){get('/api/tv?c='+cod+'&k='+(S?S.k:''),function(d){if(d.senza_partita)return fineTv();perse=0;$('off').style.display='none';S=d;fineT=Date.now()+d.resta;disegnaSe();regia();setTimeout(giro,20)},
  function(){if(++perse>3)$('off').style.display='block';setTimeout(giro,700)})}
 setInterval(function(){if(!S||!S.durata)return;var r=Math.max(0,fineT-Date.now());if(S.pausa)r=0;
  $('b').style.width=Math.min(100,r/S.durata/10)+'%';
@@ -619,7 +664,7 @@ function sveglia(){
  var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
  if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement)try{var p=f.call(d);if(p&&p.catch)p.catch(function(){})}catch(z){}
  if(S){disegnaSe();if(S.fase==='domanda'&&S.media&&S.media.g==='suono')suonoMedia();if(video)video.muted=false}}
-document.addEventListener('click',function(v){if(v.target.tagName!=='BUTTON'&&(!v.target.closest||!v.target.closest('button')))sveglia()});
+document.addEventListener('click',function(v){if($('uscita').style.display==='flex')return;if(v.target.tagName!=='BUTTON'&&(!v.target.closest||!v.target.closest('button')))sveglia()});
 function scriviVoce(){
  $('modalita').textContent='Cambia voce · '+(locale?'Dispositivo':speaker==='ugo'?'Ugo':'Giorgio')+' · premi OK per ascoltare la prossima';
  $('bmus').textContent='Musica · '+(mus.on?'accesa':'spenta')+(abilitato&&(!audio||audio.state==='suspended')?' · effetti non disponibili':'');
@@ -633,8 +678,8 @@ function comando(a){var x=new XMLHttpRequest();x.open('POST','/api/azione');x.se
 // frecce del telecomando: scorrono i pulsanti visibili
 document.addEventListener('keydown',function(v){var k=v.keyCode,ap=$('velo').style.display==='block';
  if(k===27&&ap)return chiudiMenu();
- if(fisso||k<37||k>40)return;v.preventDefault();
- var b=ap?$('velo').getElementsByTagName('button'):[$('attiva'),$('menu')].filter(function(x){return x}),i=0;while(i<b.length&&b[i]!==document.activeElement)i++;
+ if(k<37||k>40)return;v.preventDefault();
+ var b=ap?$('velo').getElementsByTagName('button'):[$('attiva'),$('menu'),$('lascia')].filter(function(x){return x&&x.style.display!=='none'}),i=0;while(i<b.length&&b[i]!==document.activeElement)i++;
  b[i===b.length?0:(i+(k===39||k===40?1:b.length-1))%b.length].focus()});
 document.addEventListener('keydown',function(v){if(v.target.tagName==='BUTTON')return;if(v.keyCode===13||v.keyCode===32)sveglia()});
 // il codice resta memorizzato: se la TV ricarica la pagina, la partita continua
@@ -644,6 +689,6 @@ function crea(){if(fisso){document.body.className='lobby';$('scena').innerHTML='
  x.onload=function(){var d={};try{d=JSON.parse(x.responseText)}catch(z){}if(!d.codice)return ko();cod=d.codice;chiaveTv=d.chiave;S=null;primaV=null;apri()};x.send('{"a":"crea"}')}
 var fisso=/[?&]c=([A-Z]{4})/.exec(location.search);   // usato dalla pagina demo
 try{voce=localStorage.getItem('quiz_voce')!=='0'}catch(z){}
-if(fisso){cod=fisso[1];$('menu').style.display='none';if(window.top===window)avviso('Premi Invio per attivare l’audio della sala '+cod)}else try{cod=localStorage.getItem('quiz_tv')||'';chiaveTv=localStorage.getItem('quiz_tv_chiave')||''}catch(z){}
+if(window.top!==window)$('lascia').style.display='none';if(fisso){cod=fisso[1];$('menu').style.display='none';if(window.top===window)avviso('Premi Invio per attivare l’audio della sala '+cod)}else try{cod=localStorage.getItem('quiz_tv')||'';chiaveTv=localStorage.getItem('quiz_tv_chiave')||''}catch(z){}
 if(cod)apri();else crea();
 </script></body></html>

@@ -54,10 +54,51 @@ button,.scelte button{border:1px solid #88c9eb55;color:#fafcff;background:linear
 .temi small{display:block;font-weight:500;opacity:.88}
 #turnoTitolo{display:flex;justify-content:space-between;font-size:15px;color:#7ce6dd;margin-bottom:16px}
 #seleziona{margin:8px 0 0}.quanti{padding:10px 12px;border-radius:12px;font-size:15px;color:#a6f2e9;background:#123846;margin-top:16px}
+</style><style>
+#uscita{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:90;display:none;background:rgba(1,10,22,.86);align-items:center;justify-content:center;text-align:center;font:500 clamp(17px,2.1vw,38px)/1.4 system-ui;color:white}
+#uscita section{padding:1.4em;background:linear-gradient(140deg,#1b415d,#081a30);border:1px solid #6096af;border-radius:1em;width:92%;max-width:23em}
+#uscita h2{font-size:1.4em;margin:0 0 .4em}#uscita p{color:#c7deef;margin:.6em 0 1.4em}
+#uscita button{display:block;width:100%;margin:.65em 0 0;padding:.76em;background:#244660;color:white;border:1px solid #698ba5;border-radius:.65em;font:700 1em system-ui;cursor:pointer}
+#uscita #conferma,#lascia,#cima #esci{background:#a8213a;border:1px solid #ff8c91;color:white}
+#uscita button:focus,#lascia:focus{outline:3px solid #ffdb8d;outline-offset:3px}
+#lascia{position:absolute;top:.8vh;right:2vw;z-index:5;font:700 2.25vh system-ui;border-radius:1vh;padding:.65vh 1vw;cursor:pointer}
+#menu{right:calc(4vw + 16vh)}
+#cima{position:sticky;top:0;z-index:4}#cima #esci{font-size:14px;padding:10px;margin-left:8px}
 </style></head><body>
-<div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="esci(this)">Esci</button></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
+<div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="chiediUscita()">Esci dal gioco</button></div><div id="tempo"><i id="b"></i></div><div id="v"></div></div>
 <div id="err" role="alert"></div>
-<script>
+<div id="uscita" role="dialog" aria-modal="true" aria-labelledby="titUscita"><section><h2 id="titUscita">Vuoi uscire dal gioco?</h2><p id="spiega">Uscirai solo tu. Se sei l’ultimo giocatore, la sala tornerà in attesa.</p><button id="annulla" onclick="resta()">Continua a giocare</button><button id="conferma" onclick="esciOra()">Esci dal gioco</button></section></div><script>
+var inUscita=false,origine=null;
+function el(id){return document.getElementById(id)}
+function chiediUscita(){
+ origine=document.activeElement;
+ if(typeof fisso!=='undefined'&&fisso){el('spiega').textContent='La partita continuerà sugli altri dispositivi.';el('conferma').textContent='Scollega lo schermo'}
+ el('uscita').style.display='flex';el('annulla').focus()
+}
+function resta(){if(inUscita)return;el('uscita').style.display='none';if(origine)origine.focus()}
+document.addEventListener('keydown',function(ev){
+ if(el('uscita').style.display!=='flex')return;
+ ev.stopImmediatePropagation();
+ var k=ev.keyCode;
+ if(k===27||k===461||k===10009){ev.preventDefault();resta()}
+ if(k===9||(k>=37&&k<=40)){ev.preventDefault();el(document.activeElement===el('annulla')?'conferma':'annulla').focus()}
+},true);
+function esciOra(){
+ if(inUscita)return;
+ inUscita=true;
+ el('conferma').disabled=true;
+ function fallita(){inUscita=false;el('conferma').disabled=false;el('spiega').textContent='Chiusura non confermata. Controlla la connessione e riprova.';el('annulla').focus()}
+ function invia(d,ok,token){
+ var x=new XMLHttpRequest();x.open('POST','/api/azione');x.timeout=9000;
+ x.setRequestHeader('Content-Type','application/json');if(token)x.setRequestHeader('X-Token',token);
+ x.onerror=x.ontimeout=fallita;x.onload=function(){if(x.status===200)ok();else fallita()};x.send(JSON.stringify(d))}
+ invia({a:'esci',c:cod},function(){fineTel('telefono')},tok)
+}
+function fineTel(m){
+ try{if(localStorage.getItem('quiz_codice')===cod){localStorage.removeItem('quiz_token');localStorage.removeItem('quiz_codice')}}catch(z){}
+ location.replace('/fine?'+m)
+}
+
 var S=null,chiave='',tok='',fineT=0,terminaOk=false,perse=0,modo='',cod='';
 try{tok=localStorage.getItem('quiz_token')||'';cod=localStorage.getItem('quiz_codice')||''}catch(z){}
 var dalQR=/[?&]c=([A-Za-z]{4})/.exec(location.search);if(dalQR)cod=dalQR[1].toUpperCase();
@@ -74,9 +115,6 @@ function manda(d,ok){d.c=cod;var x=new XMLHttpRequest();x.open('POST','/api/azio
 function vibra(m){try{if(navigator.vibrate)navigator.vibrate(m)}catch(z){}}
 function mezzo(t,p,x){return '<div class="mezzo"><h1>'+t+'</h1><p>'+(p||'')+'</p></div>'+(x||'')}
 
-var esciOk=false;
-function esci(b){if(!esciOk){esciOk=true;b.textContent='Sicuro?';setTimeout(function(){esciOk=false;b.textContent='Esci'},3000);return}
- esciOk=false;b.textContent='Esci';manda({a:'esci'},dimentica)}
 function dimentica(){salva('');cod='';try{localStorage.removeItem('quiz_codice');history.replaceState(null,'','/')}catch(z){}aggiorna()}
 if(demo)$('esci').style.display='none';
 var MODO='coppie';
@@ -186,6 +224,7 @@ function aggiorna(){clearTimeout(timer);if(inCorso){timer=setTimeout(aggiorna,60
  function ko(){inCorso=false;if(++perse>3)errore('Collegamento perso: controlla la connessione');timer=setTimeout(aggiorna,800)}
  x.onerror=x.ontimeout=ko;
  x.onload=function(){inCorso=false;perse=0;try{S=JSON.parse(x.responseText)}catch(z){return ko()}
+  if(S.senza_partita&&tok&&cod&&!demo)return fineTel("chiusa");
   fineT=Date.now()+(S.resta||0);
   var k=JSON.stringify(S,function(n,v){return n==='resta'||n==='k'?undefined:v});
   if(k!==chiave){chiave=k;

@@ -49,3 +49,10 @@ scheda nella partita. L'ultima domanda vale doppio.
 Il campo categoria in domande.json accetta sport, geografia, storia, scienza,
 cinema, musica, natura, cucina, videogiochi, cultura, curiosita.
 
+
+USCITA DAL GIOCO
+Sulla TV principale premi il pulsante rosso Esci dal gioco in alto a destra.
+Per confermare, seleziona Chiudi per tutti con la freccia giù e premi OK.
+La sala si chiude e il codice scade. Premi Nuova partita solo se vuoi ricominciare.
+Sul telefono Esci dal gioco fa uscire soltanto il singolo partecipante.
+La demo e gli schermi secondari si possono chiudere separatamente.

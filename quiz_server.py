@@ -1039,7 +1039,7 @@ class Web(BaseHTTPRequestHandler):
         if p.startswith("/m/"):
             corpo, tipo = MEDIA.leggi(p[3:])
             return self.file(corpo, tipo) if corpo else self.manda({"errore": "File inesistente"}, stato=404)
-        pagine = {"/": "telefono.html", "/tv": "tv.html", "/demo": "demo.html"}
+        pagine = {"/": "telefono.html", "/tv": "tv.html", "/demo": "demo.html", "/fine": "fine.html"}
         if p in pagine:
             with open(os.path.join(QUI, "web", pagine[p]), "rb") as f:
                 return self.manda(f.read(), "text/html; charset=utf-8")
