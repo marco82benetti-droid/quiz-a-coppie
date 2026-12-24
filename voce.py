@@ -1,25 +1,77 @@
-"""Sintesi neurale remota, senza modelli ONNX in memoria."""
-import asyncio, functools, threading, re
+"""Voce italiana locale per i browser che riproducono MP3."""
+import os, threading, functools, json, re
+from pathlib import Path
+BASE=Path(__file__).parent
 lock=threading.Lock()
-SALUTO="Buonasera! Ecco a voi, Quiz a coppie! Ci siete tutti? E allora, si gioca!"
-async def remoto(t):
-    import edge_tts
-    audio=bytearray(); curva=[]
-    async for chunk in edge_tts.Communicate(t, "it-IT-DiegoNeural", rate="-3%", pitch="+5Hz", boundary="WordBoundary").stream():
-        if chunk['type']=='audio': audio.extend(chunk['data'])
-        elif chunk['type']=='WordBoundary':
-            a=int(chunk['offset']/500000); b=int((chunk['offset']+chunk['duration'])/500000)+1
-            if b>len(curva): curva.extend([0]*(b-len(curva)))
-            for i in range(a,b): curva[i]=[45,85,65,90][i%4]
-    if not audio: raise RuntimeError('Audio vuoto')
-    return bytes(audio),curva+[0]
-@functools.lru_cache(maxsize=48)
-def genera(t):
-    return asyncio.run(asyncio.wait_for(remoto(t[:480]),timeout=22))
-def mp3(t,nome='diego'):
-    if not lock.acquire(timeout=25):return None
-    try:return genera(t)
-    except Exception as exc:print('Sintesi neurale:',repr(exc),flush=True);return None
+import tempfile,hashlib,gc
+FIRME={'giorgio': '6bfc837a53dd420a7d10e6d237eee2d7d276ee5cb3bf521bfa2b2446d0ff1dc9', 'ugo': '8be36a89f0f11f8a87751e7cf25ae5c07d1ff1c46c3ccb0fd3541102a1e9476d'}
+motore=None
+corrente=None
+SALUTO="Ecco a voi, Quiz a coppie! Ci siete tutti? E allora, si gioca!"
+
+def prepara(nome):
+    global motore,corrente
+    if motore is not None and corrente==nome:return
+    from piper_tts import PiperVoice,PiperConfig
+    import onnxruntime as ort
+    if nome not in FIRME:raise ValueError("Voce sconosciuta")
+    motore=None
+    corrente=None
+    gc.collect()
+    opts=ort.SessionOptions()
+    opts.intra_op_num_threads=1
+    opts.inter_op_num_threads=1
+    opts.enable_cpu_mem_arena=False
+    opts.enable_mem_pattern=False
+    opts.graph_optimization_level=ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+    config=json.loads((BASE/'voci'/(nome+'.json')).read_text('utf8'))
+    from scarica_voci import scarica
+    path=scarica('giorgio')
+    motore=PiperVoice(session=ort.InferenceSession(str(path),sess_options=opts,providers=['CPUExecutionProvider']),
+                      config=PiperConfig.from_dict(config))
+    corrente=nome
+    print('Voce italiana pronta',nome,flush=True)
+
+@functools.lru_cache(maxsize=12)
+def genera(t,nome):
+    import numpy as np,lameenc
+    from piper_tts import SynthesisConfig
+    prepara(nome)
+    rate=motore.config.sample_rate
+    enc=lameenc.Encoder()
+    enc.set_bit_rate(96)
+    enc.set_in_sample_rate(rate)
+    enc.set_channels(1)
+    enc.set_quality(3)
+    t=re.sub(r"[^\w\s.,!?%°+€:'’—…-]"," ",t).replace("…","...").strip()
+    out=bytearray()
+    segnale=[]
+    # Il modello mantiene la propria intonazione. Le pause seguono il testo.
+    for parte in re.split(r"(?<=[?!.])\s+",t):
+        if not parte.strip():continue
+        pausa=310 if parte.endswith("...") else 140 if parte.endswith("?") else 100
+        durata=1.04
+        if parte.endswith("!") and len(parte)<28:durata*=.96
+        cfg=SynthesisConfig(length_scale=durata,noise_scale=.665,noise_w_scale=.66)
+        for chunk in motore.synthesize(parte,syn_config=cfg):
+            x=np.frombuffer(chunk.audio_int16_bytes,dtype="<i2")
+            nz=np.flatnonzero(np.abs(x.astype(np.int32))>145)
+            if not len(nz):continue
+            raw=x[max(0,nz[0]-660):nz[-1]+1100].tobytes()+bytes(2*int(pausa*rate/1000))
+            segnale.append(raw)
+            out.extend(enc.encode(raw))
+    if not segnale:raise ValueError("Frase vuota")
+    a=np.frombuffer(b"".join(segnale),dtype="<i2").astype(np.float32)
+    pos=np.arange(0,len(a),rate/20).astype(int)
+    rms=np.sqrt(np.add.reduceat(a*a,pos)/np.diff(np.append(pos,len(a))))
+    picco=max(300,float(np.percentile(rms,92)))
+    curva=np.sqrt(np.clip((rms-picco*.038)/picco,0,1))
+    return bytes(out)+enc.flush(),[0]+np.rint(curva*100).astype(int).tolist()+[0]
+
+def mp3(t,nome="giorgio"):
+    if not lock.acquire(timeout=30):return None
+    try:return genera(t,"giorgio")
+    except Exception as exc:print('Sintesi:',exc,flush=True)
     finally:lock.release()
 
 def frase(s,idx):
