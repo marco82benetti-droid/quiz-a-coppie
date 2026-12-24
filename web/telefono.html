@@ -162,7 +162,7 @@ function modoIngresso(m){MODO=m;chiave='';modo='';var n=$('nome')?$('nome').valu
 var volto=0;
 function scegliVolto(n){volto=n;disegnaVolti()}
 function disegnaVolti(){
- var h='';for(var i=1;i<=8;i++)h+='<button type="button" aria-label="Volto '+i+'" aria-pressed="'+(volto===i)+'" onclick="scegliVolto('+i+')" style="background-position:'+(i%3*50)+'% '+(Math.floor(i/3)*50)+'%"></button>';
+ var h='';for(var i=1;i<=17;i++)h+='<button type="button" aria-label="Volto '+i+'" aria-pressed="'+(volto===i)+'" onclick="scegliVolto('+i+')" style="background-image:url(/'+(i>8?'volti2.png':'volti.png')+');background-position:'+((i>8?i-9:i)%3*50)+'% '+(Math.floor((i>8?i-9:i)/3)*50)+'%"></button>';
  $('volti').innerHTML=h
 }
 function entra(id){var n=$('nome').value;manda({a:'entra',volto:volto,modo:MODO,nome:n,coppia:id||null,nome_coppia:id||!$('nc')?'':$('nc').value},function(r){salva(r.token)})}
@@ -237,7 +237,7 @@ function opzioniLook(){
 function pannello(h){
  var aperto=$('regiaTel')&&$('regiaTel').open;
  if(S.poteri&&!S.pausa)h+='<h2>Jolly · '+S.rimasti+' rimasti</h2><div class="scelte">'+S.poteri.map(function(v){return '<button onclick="manda({a:\'potere\',v:\''+v+'\'})">'+({meta:'50 e 50',doppio:'Punti ×2',scudo:'Scudo',tempo:'+5 secondi',cambio:'Cambia domanda'})[v]+'</button>'}).join('')+'</div><p>'+S.attivi.map(function(x){return {scudo:'Scudo attivo',doppio:'Punti doppi',tempo:'Tempo esteso',meta:'Due eliminate'}[x]}).join(' · ')+'</p>';
- if(S.fase==='lobby')h=opzioniLook()+h;
+ 
  if(S.fase==='finale')h+='<p>🏅 '+S.centri+' risposte esatte individuali '+(S.posto===1?'🏆':'')+'</p>';
  if(S.capo){
  var pausa=S.durata?'<button class="lin" onclick="manda({a:\'pausa\'})">'+(S.pausa?'▶ Riprendi':'Ⅱ Pausa')+'</button>':'';
@@ -295,11 +295,11 @@ function disegna(){
 }
 var inCorso=false,timer;
 function aggiorna(){clearTimeout(timer);if(inCorso){timer=setTimeout(aggiorna,60);return}inCorso=true;
- var x=new XMLHttpRequest();x.open('GET','/api/telefono?c='+cod+'&k='+(S&&S.k||''));x.timeout=12000;x.setRequestHeader('X-Token',tok);
+ var x=new XMLHttpRequest();x.open('GET','/api/telefono?c='+cod+'&k='+(S&&S.k||''));x.timeout=30000;x.setRequestHeader('X-Token',tok);
  function ko(){inCorso=false;if(++perse>3)errore('Collegamento perso: controlla la connessione');timer=setTimeout(aggiorna,800)}
  x.onerror=x.ontimeout=ko;
  x.onload=function(){inCorso=false;perse=0;try{S=JSON.parse(x.responseText)}catch(z){return ko()}
-  if(S.senza_partita&&tok&&cod&&!demo)return fineTel("chiusa");
+  if(S.senza_partita&&tok&&cod&&!demo){if(S.chiusa)return fineTel("chiusa");errore("Sala non raggiungibile. Riprovo automaticamente…");timer=setTimeout(aggiorna,3000);return;}
   fineT=Date.now()+(S.resta||0);
   var k=JSON.stringify(S,function(n,v){return n==='resta'||n==='k'?undefined:v});
   if(k!==chiave){chiave=k;

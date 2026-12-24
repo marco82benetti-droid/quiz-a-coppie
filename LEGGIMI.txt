@@ -9,7 +9,7 @@ QUIZ A COPPIE • STUDIO PLUS PER GITHUB E RENDER
    domande.json. Non serve eliminare i vecchi file delle voci.
 3. Il servizio usa python quiz_server.py come Start Command.
    Il Build Command consigliato è
-   pip install -r requirements.txt && python scarica_voci.py
+   pip install -r requirements.txt
    Se usi già pip install -r requirements.txt, puoi lasciarlo invariato.
    Il gioco scarica i modelli mancanti al primo utilizzo della voce.
    Se non hai il deploy automatico, avvia il deploy dell'ultimo commit.
@@ -116,3 +116,19 @@ lascia aperta la pagina. Per cambiare telefono usa il codice sala, poi
 Rientra con codice personale. Il codice personale è in fondo alla pagina
 del giocatore prima della disconnessione. Tienilo riservato. Il recupero
 disabilita il vecchio accesso e genera un nuovo codice personale.
+
+Aggiornamento correzioni:
+- Tutorial: avanzamento dopo fine audio, massimo 90 secondi per slide; se audio disattivato si usa il tempo di lettura. Precaricamento della slide successiva.
+- Rimossa la platea animata in basso; rimane il pubblico sulle tribune della scenografia.
+- 17 avatar pronti, senza guardaroba.
+- Riconnessione: attese più lunghe, nessuna uscita automatica per sala temporaneamente non raggiungibile. Un riavvio del processo Render può comunque perdere la sala in RAM; consultare Logs per individuare eventuali riavvii.
+
+Aggiornamento Diego: sintesi remota edge-tts (servizio esterno non garantito),
+nessun modello Piper caricato. Se indisponibile si tenta la voce del browser.
+Su Render modificare anche Settings > Build Command: pip install -r requirements.txt
+Start Command: python quiz_server.py
+Checkpoint locali dopo ogni azione e cambio fase. Per recuperare anche dopo
+la sostituzione dell'istanza occorre un disco persistente Render (piano compatibile)
+e la variabile QUIZ_DATA impostata sul percorso del disco, es. /var/data/quiz.
+Sul piano gratuito il filesystem è effimero: il recupero non è garantito.
+Non caricare la directory dati su GitHub: contiene credenziali delle sale.

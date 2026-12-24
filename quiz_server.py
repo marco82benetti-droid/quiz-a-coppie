@@ -3,7 +3,7 @@
 Schermo (PC o smart TV):  https://<indirizzo>/tv   crea una partita con il suo codice
 Telefoni:                 https://<indirizzo>/     chiede il codice (il QR lo contiene gia')
 """
-import voce,prove,archivio
+import voce,prove,archivio,recupero
 import hashlib, json, os, random, re, secrets, sys, threading, time, zipfile
 from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -267,7 +267,7 @@ class Base:
         return self.prossimo
 
     def online(self, g):
-        return time.monotonic() - g["visto"] < 6
+        return time.monotonic() - g["visto"] < 25
 
     def membri(self, cid):
         return [g for g in self.giocatori.values() if g["coppia"] == cid]
@@ -309,9 +309,9 @@ class Base:
                 raise Errore("Ci sono già %d %s" % (massimo, "giocatori" if singoli else "coppie"))
             cid = self.nuova_squadra(nc)
         volto=d.get('volto')
-        if type(volto)!=int or not 1<=volto<=8:
+        if type(volto)!=int or not 1<=volto<=17:
             usati={x.get('volto') for x in self.giocatori.values()}
-            volto=next((x for x in range(1,9) if x not in usati),1+len(self.giocatori)%8)
+            volto=next((x for x in range(1,18) if x not in usati),1+len(self.giocatori)%17)
         tok = secrets.token_urlsafe(16)
         self.giocatori[tok] = {"volto":volto,"id": self._id(), "nome": nome, "coppia": cid,
                                "visto": time.monotonic(), "prenotate": 0}
@@ -397,7 +397,7 @@ class Base:
         if self.cfg["tutorial"]:
             self.slide, self.si = slide_tutorial(self), 0
             self.fase = "tutorial"
-            return self.scade(self.slide[0]["sec"])
+            return self.scade(90)
         self.presenta_tutti()
 
     def fine_tutorial(self):
@@ -614,7 +614,7 @@ class Base:
         elif self.fase == "tutorial":
             self.si += 1
             if self.si < len(self.slide):
-                self.scade(self.slide[self.si]["sec"])
+                self.scade(90)
             else:
                 self.fine_tutorial()
         elif self.fase == "presenta":
@@ -633,6 +633,10 @@ class Base:
 
     def azione(self, tok, d):
         a = d.get("a")
+        if a == "tutorial_finito":
+            if d.get("chiave") != self.chiave_tv: raise Errore("Comando non consentito")
+            if self.fase == "tutorial" and d.get("si") == self.si and not getattr(self,"stop",False): self.scade(0)
+            return {}
         if a == "entra":
             if tok in self.giocatori: return {"token": tok}
             if self.fase != "lobby": raise Errore("Attendi il ritorno in sala")
@@ -1034,6 +1038,7 @@ class Gioco(Base):
 
     def azione(self,t,d):
         a=d.get('a')
+        if a=='tutorial_finito':return super().azione(t,d)
         if a=='recupera':
             for k,g in list(self.giocatori.items()):
                 if g.get('pin') and g['pin']==d.get('pin'):
@@ -1073,10 +1078,6 @@ class Gioco(Base):
             return {}
         if self.stop and a not in ('esci','tv_sala'):raise Errore('Partita in pausa')
         if a=='look' and self.fase=='lobby':
-            v=d.get('v')
-            if isinstance(v,list) and len(v)==5 and all(type(k)==int and 0<=k<3 for k in v):
-                g['look']=v
-                if d.get('colore') in COLORI:c['colore']=d['colore']
             return {}
         if a in ('potere','speciale','prenota','rispondi') and self.fine and time.monotonic()>=self.fine:return {}
         if a=='potere' and self.fase=='prenotato' and self.q['chi']==t:
@@ -1144,6 +1145,9 @@ class Gioco(Base):
 class Stanze:
     def __init__(self, domande):
         self.domande, self.lock, self.tutte = domande, threading.Lock(), {}
+        self.chiuse = {}
+        self.tutte.update(recupero.carica(Gioco,MEDIA))
+        print("Sale recuperate:",len(self.tutte),flush=True)
 
     def crea(self, demo=False):
         with self.lock:
@@ -1151,14 +1155,19 @@ class Stanze:
                 raise Errore("Troppe partite aperte, riprova tra poco")
             while True:
                 c = "".join(secrets.choice(LETTERE) for _ in range(4))
-                if c not in self.tutte:
+                if c not in self.tutte and c not in self.chiuse:
                     break
             g = Gioco(archivio.applica(self.domande,MEDIA,TEMI))
             r = {"codice": c, "chiave": g.chiave_tv}
             if demo:
                 r["token"] = g.prepara_demo()
             self.tutte[c] = g
+            self.checkpoint(c,g)
             return r
+
+    def checkpoint(self,c,g):
+        try: recupero.salva(c,g,MEDIA)
+        except Exception as e: print("Checkpoint:",repr(e),flush=True)
 
     def chiudi(self, codice, chiave):
         g = self.trova(codice)
@@ -1166,8 +1175,10 @@ class Stanze:
             raise Errore("Comando non consentito")
         with self.lock:
             self.tutte.pop(str(codice).strip().upper(), None)
+            self.chiuse[str(codice).strip().upper()] = time.monotonic()
         with g.lock:
             g.chiusa = True
+            recupero.elimina(str(codice).strip().upper())
             g.cambio.notify_all()
         return {}
 
@@ -1185,13 +1196,17 @@ class Stanze:
             with self.lock:
                 for c in [c for c, g in self.tutte.items() if ora - g.vista > SCADENZA_STANZA]:
                     del self.tutte[c]
-                giochi = list(self.tutte.values())
-            for g in giochi:
+                    recupero.elimina(c)
+                self.chiuse = {c:t for c,t in self.chiuse.items() if ora-t < 86400}
+                giochi = list(self.tutte.items())
+            for c,g in giochi:
                 with g.lock:
                     try:
                         prima = g.fase, g.fine, g.i, g.capo
+                        if g.chiusa: continue
                         g.tick()
                         if (g.robot and g.muovi_robot()) or prima != (g.fase, g.fine, g.i, g.capo):
+                            self.checkpoint(c,g)
                             g.cambio.notify_all()
                     except Exception as e:    # un errore non deve fermare le partite
                         print("Errore:", repr(e), flush=True)
@@ -1254,7 +1269,7 @@ class Web(BaseHTTPRequestHandler):
         with g.lock:
             while True:
                 if g.chiusa:
-                    return {"senza_partita": True}
+                    return {"senza_partita": True, "chiusa": True}
                 s = vista()
                 h = hashlib.md5(json.dumps({k: v for k, v in s.items() if k != "resta"}).encode()).hexdigest()[:10]
                 manca = limite - time.monotonic()
@@ -1271,7 +1286,7 @@ class Web(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlsplit(self.path)
         p = u.path
-        if p in ("/volti.png","/test.mp3","/palco.jpg"):
+        if p in ("/volti.png","/volti2.png","/test.mp3","/palco.jpg"):
             with open(os.path.join(QUI,"web",p[1:]),"rb") as f:
                 return self.file(f.read(),"audio/mpeg" if p.endswith("mp3") else "image/jpeg" if p.endswith("jpg") else "image/png")
         if p in ("/voce.mp3","/labbra.json"):
@@ -1281,9 +1296,13 @@ class Web(BaseHTTPRequestHandler):
             with g.lock:
                 s=g.vista_tv()
                 if param.get("f",[""])[0]!=s["fase"]:return self.manda({},stato=409)
+                if s["fase"]=="tutorial":
+                    sid=param.get("si",[str(s["si"])])[0]
+                    if not sid.isdigit() or int(sid) not in (g.si,g.si+1) or int(sid)>=len(g.slide):return self.manda({},stato=409)
+                    s["slide"]=g.slide[int(sid)]
                 i=param.get("i",["0"])[0]
                 t=voce.SALUTO.replace("Quiz a coppie",s["titoloEvento"]) if param.get("test")==["1"] else voce.frase(s,int(i) if re.fullmatch(r"[0-9]",i) else 0)
-            nome="giorgio" if param.get("speaker")==["giorgio"] else "ugo"
+            nome="diego"
             clip=voce.mp3(t,nome) if t else None
             if clip:return self.manda(clip[1]) if p=="/labbra.json" else self.file(clip[0],"audio/mpeg")
             return self.manda({},stato=503)
@@ -1300,7 +1319,7 @@ class Web(BaseHTTPRequestHandler):
             codice = parse_qs(u.query).get("c", [""])[0].strip().upper()
             g = self.stanze.trova(codice)
             if not g:
-                return self.manda({"senza_partita": True})
+                return self.manda({"senza_partita": True, "chiusa": codice in self.stanze.chiuse})
         if p == "/api/tv":
             return self.manda(self.attendi(g, g.vista_tv, u))
         if p == "/api/telefono":
@@ -1332,6 +1351,7 @@ class Web(BaseHTTPRequestHandler):
                 raise Errore("Questa partita non c'è più")
             with g.lock:
                 r = g.azione(self.headers.get("X-Token", ""), d)
+                self.stanze.checkpoint(str(d.get("c")).strip().upper(),g)
                 g.cambio.notify_all()
             self.manda(r)
         except Errore as e:
