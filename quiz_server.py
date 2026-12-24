@@ -1166,6 +1166,12 @@ class Stanze:
             return r
 
     def checkpoint(self,c,g):
+        if g.fase=='intro' and getattr(g,'_stat',None)!=g.i:
+            g._stat=g.i
+            try:
+                import resource
+                print("Domanda",g.i+1,"di",len(g.scaletta),"picco RAM processo MiB",round(resource.getrusage(0).ru_maxrss/1024),flush=True)
+            except ImportError:pass
         try: recupero.salva(c,g,MEDIA)
         except Exception as e: print("Checkpoint:",repr(e),flush=True)
 
@@ -1301,7 +1307,7 @@ class Web(BaseHTTPRequestHandler):
                     if not sid.isdigit() or int(sid) not in (g.si,g.si+1) or int(sid)>=len(g.slide):return self.manda({},stato=409)
                     s["slide"]=g.slide[int(sid)]
                 i=param.get("i",["0"])[0]
-                t=voce.SALUTO.replace("Quiz a coppie",s["titoloEvento"]) if param.get("test")==["1"] else voce.frase(s,int(i) if re.fullmatch(r"[0-9]",i) else 0)
+                t=voce.SALUTO if param.get("test")==["1"] else voce.frase(s,int(i) if re.fullmatch(r"[0-9]",i) else 0)
             nome="ugo"
             clip=voce.mp3(t,nome) if t else None
             if clip:return self.manda(clip[1]) if p=="/labbra.json" else self.file(clip[0],"audio/mpeg")
@@ -1375,7 +1381,7 @@ def main():
     except (OSError, ValueError) as e:
         print("Non riesco a leggere le domande:", e, flush=True)
         return 1
-    threading.Thread(target=lambda:voce.mp3(voce.SALUTO),daemon=True).start()
+    print("Ugo registrato. Clip disponibili",len(voce.banchi),flush=True)
     srv = Server(("0.0.0.0", PORTA), Web)
     threading.Thread(target=Web.stanze.orologio, daemon=True).start()
     print("Quiz a coppie acceso sulla porta %d - schermo: /tv" % PORTA, flush=True)
@@ -1387,4 +1393,6 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys
+    sys.modules.setdefault("quiz_server",sys.modules[__name__])
     sys.exit(main())
