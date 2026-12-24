@@ -3,7 +3,7 @@ import hashlib, os, time, tempfile, urllib.request
 from pathlib import Path
 CARTELLA=Path(__file__).resolve().parent/'voci'
 FONTI={
- 'giorgio':('kirys79/piper_italiano/resolve/main/Giorgio/giorgio-epoch=5028-step=1098436.onnx','6bfc837a53dd420a7d10e6d237eee2d7d276ee5cb3bf521bfa2b2446d0ff1dc9')
+ 'ugo':('Einrich99/PiperTTS-UGO-Italian/resolve/main/medium/it_IT-ugo-medium.onnx','8be36a89f0f11f8a87751e7cf25ae5c07d1ff1c46c3ccb0fd3541102a1e9476d'),
 }
 def copia(src,dest=None):
     h=hashlib.sha256()
@@ -36,8 +36,8 @@ def scarica(nome):
             time.sleep(2**i)
 
 if __name__=='__main__':
-    scarica('giorgio')
+    scarica('ugo')
     import voce
-    audio,curva=voce.genera(voce.SALUTO,'giorgio')
-    if len(audio)<1000 or not any(curva):raise RuntimeError('Test Giorgio fallito')
-    print("Giorgio MP3 OK",len(audio),flush=True)
+    audio,curva=voce.genera(voce.SALUTO,'ugo')
+    if len(audio)<1000 or not any(curva):raise RuntimeError('Test Ugo fallito')
+    print("Ugo MP3 OK",len(audio),flush=True)

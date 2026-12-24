@@ -1302,7 +1302,7 @@ class Web(BaseHTTPRequestHandler):
                     s["slide"]=g.slide[int(sid)]
                 i=param.get("i",["0"])[0]
                 t=voce.SALUTO.replace("Quiz a coppie",s["titoloEvento"]) if param.get("test")==["1"] else voce.frase(s,int(i) if re.fullmatch(r"[0-9]",i) else 0)
-            nome="giorgio"
+            nome="ugo"
             clip=voce.mp3(t,nome) if t else None
             if clip:return self.manda(clip[1]) if p=="/labbra.json" else self.file(clip[0],"audio/mpeg")
             return self.manda({},stato=503)

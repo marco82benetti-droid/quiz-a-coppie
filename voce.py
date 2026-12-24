@@ -4,7 +4,6 @@ from pathlib import Path
 BASE=Path(__file__).parent
 lock=threading.Lock()
 import tempfile,hashlib,gc
-FIRME={'giorgio': '6bfc837a53dd420a7d10e6d237eee2d7d276ee5cb3bf521bfa2b2446d0ff1dc9', 'ugo': '8be36a89f0f11f8a87751e7cf25ae5c07d1ff1c46c3ccb0fd3541102a1e9476d'}
 motore=None
 corrente=None
 SALUTO="Ecco a voi, Quiz a coppie! Ci siete tutti? E allora, si gioca!"
@@ -14,7 +13,7 @@ def prepara(nome):
     if motore is not None and corrente==nome:return
     from piper_tts import PiperVoice,PiperConfig
     import onnxruntime as ort
-    if nome not in FIRME:raise ValueError("Voce sconosciuta")
+    if nome!='ugo':raise ValueError("Voce sconosciuta")
     motore=None
     corrente=None
     gc.collect()
@@ -26,7 +25,7 @@ def prepara(nome):
     opts.graph_optimization_level=ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
     config=json.loads((BASE/'voci'/(nome+'.json')).read_text('utf8'))
     from scarica_voci import scarica
-    path=scarica('giorgio')
+    path=scarica('ugo')
     motore=PiperVoice(session=ort.InferenceSession(str(path),sess_options=opts,providers=['CPUExecutionProvider']),
                       config=PiperConfig.from_dict(config))
     corrente=nome
@@ -50,7 +49,7 @@ def genera(t,nome):
     for parte in re.split(r"(?<=[?!.])\s+",t):
         if not parte.strip():continue
         pausa=310 if parte.endswith("...") else 140 if parte.endswith("?") else 100
-        durata=1.04
+        durata=1.09
         if parte.endswith("!") and len(parte)<28:durata*=.96
         cfg=SynthesisConfig(length_scale=durata,noise_scale=.665,noise_w_scale=.66)
         for chunk in motore.synthesize(parte,syn_config=cfg):
@@ -68,9 +67,9 @@ def genera(t,nome):
     curva=np.sqrt(np.clip((rms-picco*.038)/picco,0,1))
     return bytes(out)+enc.flush(),[0]+np.rint(curva*100).astype(int).tolist()+[0]
 
-def mp3(t,nome="giorgio"):
+def mp3(t,nome="ugo"):
     if not lock.acquire(timeout=30):return None
-    try:return genera(t,"giorgio")
+    try:return genera(t,"ugo")
     except Exception as exc:print('Sintesi:',exc,flush=True)
     finally:lock.release()
 
