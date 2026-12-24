@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""QUIZ A COPPIE - versione online (Render o simili; Python con sintesi vocale locale opzionale).
+"""QUIZ SHOW - versione online (Render o simili; Python con sintesi vocale locale opzionale).
 Schermo (PC o smart TV):  https://<indirizzo>/tv   crea una partita con il suo codice
 Telefoni:                 https://<indirizzo>/     chiede il codice (il QR lo contiene gia')
 """
@@ -191,7 +191,7 @@ class Base:
         self.coppie = {}             # id -> dict
         self.prossimo = 1
         self.capo = None
-        self.titolo = "Quiz a coppie"
+        self.titolo = "Quiz Show"
         self.cfg = {"n": 15, "livello": "famiglia", "tipi": [t for t in TIPI if domande.get(t)], "modo": "coppie", "tutorial": True, "selezione":"classica","temi":[]}
         self.pausa = False
         self.da_presentare, self.presentate, self.spiegate = [], set(), set()
@@ -1384,7 +1384,7 @@ def main():
     print("Ugo registrato. Clip disponibili",len(voce.banchi),flush=True)
     srv = Server(("0.0.0.0", PORTA), Web)
     threading.Thread(target=Web.stanze.orologio, daemon=True).start()
-    print("Quiz a coppie acceso sulla porta %d - schermo: /tv" % PORTA, flush=True)
+    print("Quiz Show acceso sulla porta %d - schermo: /tv" % PORTA, flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

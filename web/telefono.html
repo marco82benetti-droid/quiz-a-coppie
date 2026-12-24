@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081c34"><title>Quiz a coppie</title>
+<meta name="theme-color" content="#081c34"><title>Quiz Show</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -76,7 +76,7 @@ details{padding:14px 12px;border:1px solid #406482;border-radius:16px;margin:12p
 </style><style>.opz{counter-reset:lettera}.opz button{display:flex;align-items:center;text-align:left;gap:14px}.opz button:before{counter-increment:lettera;content:counter(lettera,upper-alpha);display:inline-block;background:linear-gradient(#fff0b0,#ffb346);color:#18203a;padding:6px 12px;border-radius:10px}</style></head><body>
 <div id="tutto"><div id="cima"><span id="chi"></span><b id="pt"></b><button id="esci" onclick="chiediUscita()">Esci dal gioco</button></div><div id="tempo"><i id="b"></i></div><div id="evento"><div id="nomeEvento"></div><div id="editor" hidden>
 <h2>Nome dello studio</h2>
-<div id="modelli"><button onclick="salvaNome(this.textContent)">Torneo di Natale</button><button onclick="salvaNome(this.textContent)">Sfida di Pasqua</button><button onclick="salvaNome(this.textContent)">Quiz a coppie</button><button id="altro" onclick="personalizza()">Personalizzato</button></div>
+<div id="modelli"><button onclick="salvaNome(this.textContent)">Torneo di Natale</button><button onclick="salvaNome(this.textContent)">Sfida di Pasqua</button><button onclick="salvaNome(this.textContent)">Quiz Show</button><button id="altro" onclick="personalizza()">Personalizzato</button></div>
 <form id="libero" hidden onsubmit="salvaNome(document.getElementById('testoEvento').value);return false"><input maxlength="32" id="testoEvento" placeholder="Es. Coppa della famiglia" aria-label="Nome personalizzato" required><button class="oro">Salva nome</button></form>
 <small id="esitoNome" role="status"></small></div></div><div id="v"></div></div>
 <div id="err" role="alert"></div>
@@ -107,7 +107,7 @@ function esciOra(){
  x.onerror=x.ontimeout=fallita;x.onload=function(){if(x.status===200)ok();else fallita()};x.send(JSON.stringify(d))}
  invia({a:'esci',c:cod},function(){fineTel('telefono')},tok)
 }
-var eventoAttuale='Quiz a coppie';
+var eventoAttuale='Quiz Show';
 function personalizza(){
  $('libero').hidden=false;$('testoEvento').value=eventoAttuale;
  $('testoEvento').focus();$('testoEvento').select()
@@ -249,7 +249,7 @@ setInterval(function(){if($('secondi'))$('secondi').textContent=Math.max(0,Math.
 function disegna(){
  var h='';
  if(S.senza_partita){
-  if(modo!=='codice'){modo='codice';$('v').innerHTML='<h1>Quiz a coppie</h1><p>Scrivi il codice di 4 lettere che vedi sullo schermo.</p><label for="cod">Codice partita</label><input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" style="font-size:40px;letter-spacing:.2em;text-transform:uppercase" onkeydown="if(event.keyCode===13)codice()"><button class="oro" onclick="codice()">Entra</button>'+(demo?'':'<p style="margin-top:32px">Vuoi solo vedere come funziona? <a href="/demo" style="color:#FFC629">Guarda la demo</a></p>')}
+  if(modo!=='codice'){modo='codice';$('v').innerHTML='<h1>Quiz Show</h1><p>Scrivi il codice di 4 lettere che vedi sullo schermo.</p><label for="cod">Codice partita</label><input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" style="font-size:40px;letter-spacing:.2em;text-transform:uppercase" onkeydown="if(event.keyCode===13)codice()"><button class="oro" onclick="codice()">Entra</button>'+(demo?'':'<p style="margin-top:32px">Vuoi solo vedere come funziona? <a href="/demo" style="color:#FFC629">Guarda la demo</a></p>')}
   if(cercato){cercato=false;errore('Nessuna partita con questo codice')}return}
  cercato=false;
  if(S.fuori){

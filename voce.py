@@ -2,7 +2,7 @@
 import hashlib,functools,json,os
 from pathlib import Path
 CARTELLA=Path(__file__).parent/'audio_ugo'
-SALUTO="Ecco a voi, Quiz a coppie! Ci siete tutti? E allora, si gioca!"
+SALUTO="Benvenuti in studio!"
 BASE="Guarda lo schermo e prepara la risposta!"
 def percorso(t):
     return CARTELLA/(hashlib.sha256(t.encode()).hexdigest()+'.clip')

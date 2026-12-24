@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quiz a coppie</title>
+<title>Quiz Show</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
@@ -298,7 +298,7 @@ body.finale #scena{top:10vh}
 <button id="bvoce" onclick="cambiaVoce()"></button>
 <button onclick="comando('tv_sala')">Ricomincia<small>Stessi giocatori, punti azzerati: si torna alla sala d’attesa</small></button>
 <button onclick="chiediUscita()">Esci dal gioco<small>Chiudi la sala per tutti</small></button></div>
-<div id="cond" aria-hidden="true"><div id="ritratto"><canvas id="labbra" width="192" height="104"></canvas></div><div id="podio"><i></i><span id="insegna">Quiz a coppie</span></div></div>
+<div id="cond" aria-hidden="true"><div id="ritratto"><canvas id="labbra" width="192" height="104"></canvas></div><div id="podio"><i></i><span id="insegna">Quiz Show</span></div></div>
 <audio id="lettore" preload="none" playsinline></audio><div id="avviso" role="status"></div>
 <div id="fumetto" aria-live="polite"></div>
 <div id="scena"></div><div id="barra"><i id="b"></i></div><div id="leggii"></div>
@@ -335,7 +335,7 @@ var terminata=false;
 function fineTv(){if(terminata)return;terminata=true;
  try{if(localStorage.getItem('quiz_tv')===cod){localStorage.removeItem('quiz_tv');localStorage.removeItem('quiz_tv_chiave')}}catch(z){}
  try{fermaClip();if(audio)audio.suspend()}catch(z){}
- location.replace((fisso?'/fine?schermo':'/fine')+'#'+encodeURIComponent(S&&S.titoloEvento||'Quiz a coppie'))
+ location.replace((fisso?'/fine?schermo':'/fine')+'#'+encodeURIComponent(S&&S.titoloEvento||'Quiz Show'))
 }
 
 // Scritto in JavaScript "vecchio stile" apposta: i browser delle smart TV sono spesso datati.
