@@ -463,6 +463,7 @@ class Base:
         self.q = {"tipo": t, "d": d, "risposte": {}, "bloccate": [], "chi": None, "resto": 0,
                   "righe": [], "vincitore": None}
         if t in PULSANTE:
+            self.q.update(gara=secrets.token_hex(8),anticipi=[],partenza='lettura')
             op = [d["giusta"]] + list(d["sbagliate"])
             random.shuffle(op)
             self.q["opzioni"] = op
@@ -505,6 +506,7 @@ class Base:
         g = self.giocatori[tok]
         if self.fase != "domanda" or self.q["tipo"] not in PULSANTE or g["coppia"] in self.q["bloccate"]:
             return
+        if self.q.get('gara') and (self.q['partenza']!='via' or g['id'] in self.q['anticipi']):return
         self.q["resto"] = self.fine - time.monotonic()
         self.q["chi"] = tok
         self.fase = "prenotato"
@@ -623,9 +625,17 @@ class Base:
             self.fase, self.fine = "finale", None
         elif self.fase == "intro":
             self.fase = "domanda"
-            self.scade(SEC[self.q["tipo"]])
+            self.scade(45 if self.q.get('gara') and not self.robot else SEC[self.q["tipo"]])
+            if self.robot and self.q.get('gara'): self.q.update(partenza='via',via='demo')
         elif self.fase == "domanda":
-            self.esito() if self.q["tipo"] in PULSANTE else self.chiudi()
+            if self.q.get('partenza')=='lettura':
+                self.q['partenza']='conto'
+                self.scade(3)
+            elif self.q.get('partenza')=='conto':
+                self.q.update(partenza='via',via=secrets.token_hex(8))
+                self.scade(SEC[self.q['tipo']])
+                if not any(g['id'] not in self.q['anticipi'] for g in self.giocatori.values()):self.esito()
+            else:self.esito() if self.q["tipo"] in PULSANTE else self.chiudi()
         elif self.fase == "prenotato":
             self.sbagliata()
         elif self.fase == "esito" and not self.pausa:
@@ -1038,6 +1048,12 @@ class Gioco(Base):
 
     def azione(self,t,d):
         a=d.get('a')
+        if a=='letta':
+            if d.get('chiave')!=self.chiave_tv:raise Errore('Comando non consentito')
+            if not self.stop and self.fase=='domanda' and self.q.get('partenza')=='lettura' and d.get('gara')==self.q['gara']:
+                self.q['partenza']='conto'
+                self.scade(3)
+            return {}
         if a=='tutorial_finito':return super().azione(t,d)
         if a=='recupera':
             for k,g in list(self.giocatori.items()):
@@ -1079,6 +1095,13 @@ class Gioco(Base):
         if self.stop and a not in ('esci','tv_sala'):raise Errore('Partita in pausa')
         if a=='look' and self.fase=='lobby':
             return {}
+        if a=='prenota' and self.fase in ('intro','domanda') and self.q.get('gara'):
+            q=self.q
+            if d.get('gara')!=q['gara'] or g['id'] in q['anticipi']:return {}
+            if q['partenza']!='via' or not d.get('via'):
+                q['anticipi'].append(g['id'])
+                return {}
+            if d['via']!=q['via']:return {}
         if a in ('potere','speciale','prenota','rispondi') and self.fine and time.monotonic()>=self.fine:return {}
         if a=='potere' and self.fase=='prenotato' and self.q['chi']==t:
             v=d.get('v')
@@ -1114,6 +1137,8 @@ class Gioco(Base):
     def comune(self):
         s=super().comune()
         s.update(vol=self.vol,pausa=self.stop,finalisti=self.finalisti if self.fase!='lobby' else [])
+        if self.fase in ('intro','domanda') and self.q.get('gara'):
+            s.update(gara=self.q['gara'],partenza=self.q['partenza'],via=self.q.get('via'))
         if self.stop:s['resta']=int(self.residuo*1000)
         if self.fase=='intro' and self.q['tipo']=='memoria':s['sequenza']=self.q['d']['sequenza']
         if self.fase in ('duello','puntata','verdetto'):
@@ -1129,6 +1154,7 @@ class Gioco(Base):
         g=self.giocatori[t]
         i=g['coppia']
         c=self.coppie[i]
+        if s.get('gara'):s['anticipo']=g['id'] in self.q['anticipi']
         s.update(pin=g.setdefault('pin',secrets.token_hex(5)),look=g.get('look',[0]*5),centri=g.get('centri',0))
         if self.fase=='prenotato' and s['tocca']:
             s.update(poteri=self.jolly(c),rimasti=3-len(c['usati']),attivi=self.poteri)

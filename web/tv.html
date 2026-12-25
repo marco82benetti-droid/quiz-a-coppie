@@ -457,7 +457,7 @@ function vincitori(){var o=classifica();return o.filter(function(c){return (!S.f
 
 /* ---------- scena ---------- */
 function testa(){
- var conta=S.fase==='domanda'||S.fase==='prenotato';
+ var conta=(S.fase==='domanda'&&(!S.gara||S.via))||S.fase==='prenotato';
  return '<div class="testa"><span class="faseInfo"><strong>'+NOMI[S.tipo]+'</strong>'+e(S.tema||'')+'</span><span class="faseInfo">'+(S.doppia?'<b>×2</b>':'')+'Domanda '+S.num+' / '+S.tot+(conta?'<span id="contatore">'+Math.ceil(S.resta/1000)+'</span>':'')+'</span></div>'
 }
 function cls(t,n){return String(t).length>n?' lunga':''}
@@ -515,7 +515,9 @@ function disegna(){
 }
 /* ---------- immagini, suoni, film, indizi ---------- */
 var avanz=0,avNum=null,video=null,vidU='',son=null,sonU='',tSon=0,tess=null;
-function progresso(){ // 0 = nascosto, 1 = svelato; durante la prenotazione resta fermo
+function progresso(){
+ if(S&&S.fase==='domanda'&&S.gara&&!S.via)return 0;
+ // 0 = nascosto, 1 = svelato; durante la prenotazione resta fermo
  if(!S||!S.num)return 0;if(avNum!==S.num){avNum=S.num;avanz=0}
  if(S.fase==='esito')avanz=1;
  else if(S.fase==='domanda'&&S.totale)avanz=Math.max(avanz,Math.min(1,1-Math.max(0,fineT-Date.now())/S.totale/1000));
@@ -622,6 +624,13 @@ function disegnaSe(){
 /* ---------- voce del conduttore ---------- */
 var tParla;
 function vociIt(){try{return speechSynthesis.getVoices().filter(function(v){return /^it/i.test(v.lang)})}catch(z){return[]}}
+function letta(id){
+ if(!id||!S||S.gara!==id||S.fase!=='domanda'||S.partenza!=='lettura'||S.pausa||!chiaveTv)return;
+ var x=new XMLHttpRequest();x.open('POST','/api/azione');x.timeout=3500;x.setRequestHeader('Content-Type','application/json');
+ function riprova(){setTimeout(function(){letta(id)},600)}
+ x.onerror=x.ontimeout=riprova;x.onload=function(){if(x.status!==200)riprova()};
+ x.send(JSON.stringify({a:'letta',gara:id,c:cod,chiave:chiaveTv}))
+}
 function confermaTutorial(sid){
  if(!S||S.fase!=='tutorial'||S.si!==sid||S.pausa)return;
  var x=new XMLHttpRequest();x.open('POST','/api/azione');x.timeout=10000;x.setRequestHeader('Content-Type','application/json');
@@ -636,13 +645,16 @@ function dici(fumetto,parlato,muto,test){
  c.setAttribute('class',fest);
  function zitto(){fermo();c.setAttribute('class',fest)}
 
+ var gara=!test&&S&&S.fase==='domanda'&&S.partenza==='lettura'?S.gara:null;
+ function senzaLettura(){if(gara)setTimeout(function(){letta(gara)},Math.max(3000,Math.min(12000,t.length*65)))}
+ if(gara&&(muto||!voce||!abilitato))senzaLettura();
  if(muto){try{speechSynthesis.cancel()}catch(z){}return}
  fermaClip();if(!voce||!abilitato){if(S&&S.fase==='tutorial'){var sid=S.si;tParla=setTimeout(function(){if(S.si===sid&&!S.pausa)confermaTutorial(sid)},S.slide.sec*1000)}return;}
  var slideId=S&&S.fase==='tutorial'&&!test?S.si:null;
  function avanzaTutorial(){if(slideId!==null&&S&&S.fase==='tutorial'&&S.si===slideId&&!S.pausa){confermaTutorial(slideId)}}
- function finito(){clearTimeout(tParla);zitto();avanzaTutorial()}
+ function finito(){clearTimeout(tParla);zitto();avanzaTutorial();letta(gara)}
  function browser(){
-  var vs=vociIt();if(!vs.length){avviso('Voce non disponibile. Leggi le regole sullo schermo.');if(slideId!==null)tParla=setTimeout(finito,S.slide.sec*1000);return}
+  var vs=vociIt();if(!vs.length){senzaLettura();avviso('Voce non disponibile. Leggi le regole sullo schermo.');if(slideId!==null)tParla=setTimeout(finito,S.slide.sec*1000);return}
   if(!test&&S&&S.battuta)t=S.battuta;
   var u=new SpeechSynthesisUtterance(t.replace(/[«»]/g,''));
   u.volume=S?S.vol[0]/100:1;u.lang='it-IT';u.voice=vs.filter(function(x){return /natural|premium|neural|ugo|enhanced/i.test(x.name)})[0]||vs[0];u.rate=S&&S.fase==='suspense' ? .91:t.length<40?1.06:1;u.pitch=t.indexOf('!')>=0?1.07:1.02;
@@ -656,8 +668,16 @@ function dici(fumetto,parlato,muto,test){
 try{speechSynthesis.getVoices()}catch(z){}
 function plurale(){return scegli(['Benvenuti!','Fatevi sentire!','Che grinta!','Attenzione a loro!'])}
 function regia(){
+ if(S.fase==='domanda'&&S.gara&&S.partenza==='conto'){
+   $('fumetto').textContent='Aspettate il VIA!';return
+ }
+ if(S.fase==='domanda'&&S.via&&S.via!=='demo'&&!S.coppie.some(function(c){return c.bloccata})&&!S.pausa){
+   $('fumetto').textContent='VIA! Prenotatevi!';
+   if(!primaV||primaV.gara!==S.gara){primaV={gara:S.gara};nota(880,0,.2)}
+   return
+ }
  if(S.pausa){fermaClip();primaV=null;return}
- var p=primaV,f=S.fase,passo=[f,S.num,S.si,S.presenta,S.coppie.filter(function(c){return c.bloccata}).length,f==='lobby'?S.coppie.length:0].join('|');
+ var p=primaV,f=S.fase,passo=[f,S.gara,S.num,S.si,S.presenta,S.coppie.filter(function(c){return c.bloccata}).length,f==='lobby'?S.coppie.length:0].join('|');
  if(p&&p.passo===passo)return;
  var bl=S.coppie.filter(function(c){return c.bloccata}).length,c,v;
  if(f!=='finale')fermaFuochi();fermaClip();suonoMedia();if(f==='intro'&&S.precarica)precarica();
@@ -684,8 +704,8 @@ function regia(){
   if(bl){nota(150,0,.5,'sawtooth');dici(scegli(['Sbagliato! Chi ci prova?','No! Tocca agli altri!','Peccato! Chi la sa?']),null,ms)}
   else if(S.media&&S.media.indizi){nInd=1;dici('Primo indizio…','Chi sono? '+S.media.indizi[0])}
   else if(ms)dici(S.media.g==='suono'?'Ascoltate bene…':'Guardate bene…',null,true);
-  else if(S.pulsante&&S.tipo!=='prenota')dici(scegli(['Chi la riconosce?','Aguzzate la vista!','Dita sul pulsante!']),S.domanda);
-  else dici(S.tipo==='prenota'?'Dita sul pulsante!':S.tipo==='stima'?'Andate a occhio!':'Vero o falso?',S.domanda+(S.tipo==='verofalso'?'. Vero o falso?':''));
+  else if(S.pulsante&&S.tipo!=='prenota')dici(scegli(['Chi la riconosce?','Aguzzate la vista!','Aspetta il VIA!']),S.domanda);
+  else dici(S.tipo==='prenota'?'Aspetta il VIA!':S.tipo==='stima'?'Andate a occhio!':'Vero o falso?',S.domanda+(S.tipo==='verofalso'?'. Vero o falso?':''));
  }else if(f==='prenotato'){
   nota(880,0,.12,'square');nota(880,.15,.25,'square');dici('Risponde '+(S.chi?S.chi.nome:'')+'!');
  }else if(f==='esito'){
@@ -776,12 +796,23 @@ function volo(){
 
 /* ---------- collegamento ---------- */
 var perse=0,ultimo=0;
-function giro(){get('/api/tv?c='+cod+'&k='+(S?S.k:''),function(d){if(d.senza_partita){if(d.chiusa)return fineTv();$('off').style.display='block';$('off').textContent='Sala non raggiungibile. Riprovo senza chiudere la partita…';return setTimeout(giro,3000)}perse=0;$('off').style.display='none';S=d;fineT=Date.now()+d.resta;disegnaSe();regia();setTimeout(giro,20)},
+function giro(){get('/api/tv?c='+cod+'&k='+(S?S.k:''),function(d){if(d.senza_partita){if(d.chiusa)return fineTv();$('off').style.display='block';$('off').textContent='Sala non raggiungibile. Riprovo senza chiudere la partita…';return setTimeout(giro,3000)}perse=0;$('off').style.display='none';S=d;fineT=Date.now()+d.resta;disegnaSe();regia();mostraVia();setTimeout(giro,20)},
  function(){if(++perse>3)$('off').style.display='block';setTimeout(giro,700)})}
-setInterval(function(){if(!S||!S.durata)return;var r=Math.max(0,fineT-Date.now());if(S.pausa)r=S.resta;
+var cartello=document.createElement('div');
+cartello.style.cssText='display:none;position:fixed;top:3%;left:50%;transform:translateX(-50%);padding:1vh 4vw;border-radius:4vh;color:#10243c;font:bold 6vh sans-serif;z-index:199;box-shadow:0 6px 20px #0008;pointer-events:none';
+document.body.appendChild(cartello);
+function mostraVia(){
+ if(!S||S.fase!=='domanda'||!S.gara||S.pausa||S.via==='demo'||S.coppie.some(function(c){return c.bloccata})){cartello.style.display='none';return}
+ var r=fineT-Date.now(),via=S.partenza==='via';
+ if(via&&S.durata*1000-r>1300){cartello.style.display='none';return}
+ cartello.style.display='block';cartello.style.background=via?'#68ffbf':'#ffce59';
+ cartello.textContent=via?'VIA!':S.partenza==='conto'?Math.max(1,Math.ceil(r/1000)):'Aspetta il VIA';
+}
+setInterval(function(){mostraVia();if(!S||!S.durata)return;var r=Math.max(0,fineT-Date.now());if(S.pausa)r=S.resta;
  $('b').style.width=Math.min(100,r/S.durata/10)+'%';
  var s=Math.ceil(r/1000);var quadrante=$('contatore');if(quadrante){quadrante.textContent=s;quadrante.className=s<=5?'ultimo':''}if($('timerCat'))$('timerCat').textContent=s+' s';if(!S.pausa&&(S.fase==='domanda'||S.fase==='prenotato')&&s<=5&&s>0&&s!==ultimo)nota(600,0,.06);ultimo=s},100);
 function sveglia(){
+ if(S&&S.fase==='domanda'&&S.gara&&abilitato)return;
  avviaAudio();
  if(S&&S.fase==='lobby'){
   if(voce)dici('Perfetto, siamo in onda!','Buonasera! Ecco a voi, '+S.titoloEvento+'! Ci siete tutti? E allora, si gioca!',false,true);

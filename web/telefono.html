@@ -278,8 +278,10 @@ function disegna(){
  }else if(S.fase==='esito'){
   h=mezzo(S.delta>0?'+'+S.delta:S.delta<0?'−'+(-S.delta):'Niente punti','Risposta: '+e(S.risposta),guida());
  }else if(S.pulsante&&S.fase!=='prenotato'){
-  var no=S.fase==='intro'||S.bloccato;
-  h='<div class="mezzo"><button id="pulsante"'+(no?' disabled':'')+'>'+(S.bloccato?'Fuori gioco':S.fase==='intro'?'Pronti…':'Premi!')+'</button><p style="margin-top:44px">'+(S.bloccato?(S.singoli?'Hai già sbagliato questa':'Avete già sbagliato questa'):S.tipo==='suono'?'Ascolta bene!':S.tipo==='prenota'?'La domanda è sullo schermo':'Prima indovini, più punti fai')+'</p></div>'+(S.fase==='intro'&&S.prima?salta('Salta le regole'):'');
+  var no=S.anticipo||S.bloccato||S.pausa,ok=S.partenza==='via';
+  var scritta=S.anticipo?'Troppo presto!':S.bloccato?'Fuori gioco':ok?'VIA!':S.partenza==='conto'?'3':'Aspetta';
+  var info=S.anticipo?'Non puoi rispondere a questa domanda.':S.bloccato?'Risposta già tentata':ok?'Premi per prenotarti!':'Aspetta il VIA! Se premi prima, salti questa domanda.';
+  h='<div class="mezzo"><button id="pulsante"'+(no?' disabled':'')+(ok&&!no?' style="background:#00874d;border-color:#94ffbf"':'')+'>'+scritta+'</button><p style="margin-top:44px">'+info+'</p></div>'+(S.fase==='intro'&&S.prima?salta('Salta le regole'):'');
  }else if(S.fase==='intro'){h=mezzo(S.tipo==='stima'?'Stima':'Vero o falso','Guarda lo schermo',S.prima?salta('Salta le regole'):'');
  }else if(S.fase==='prenotato'){
   if(S.tocca){h='<h1>Tocca a te!</h1><div class="opz">';S.opzioni.forEach(function(o,i){if(o===null){h+='<button disabled>—</button>';return}h+='<button onclick="opzione('+i+')">'+e(o)+'</button>'});h+='</div>'}
@@ -289,7 +291,7 @@ function disegna(){
  }else{h='<h1>La tua stima</h1><p>La domanda è sullo schermo.'+(S.compagno?' Conta la media tra te e il tuo compagno.':'')+'</p><label for="num">'+(S.unita?'In '+e(S.unita):'Numero')+'</label><input id="num" inputmode="decimal" autocomplete="off" maxlength="16" style="font-size:36px" onkeydown="if(event.keyCode===13)stima()"><button class="oro" onclick="stima()">Conferma</button>'}
  $('v').innerHTML=pannello(h);if(S.fase==='categoria')window.scrollTo(0,0);
  var p=$('pulsante');
- if(p&&!p.disabled){var giu=function(v){v.preventDefault();if(p.disabled)return;p.disabled=true;vibra(60);manda({a:'prenota'})};
+ if(p&&!p.disabled){var giu=function(v){v.preventDefault();if(p.disabled)return;p.disabled=true;vibra(60);manda({a:'prenota',gara:S.gara,via:S.via})};
   p.addEventListener(window.PointerEvent?'pointerdown':'touchstart',giu);p.addEventListener('click',giu)}
  if(S.tocca)vibra([80,60,80]);
 }
@@ -308,7 +310,7 @@ function aggiorna(){clearTimeout(timer);if(inCorso){timer=setTimeout(aggiorna,60
    mostraEvento();disegna()}
   timer=setTimeout(aggiorna,S.senza_partita?3000:20)};
  x.send()}
-setInterval(function(){if($('tempoTema'))$('tempoTema').textContent=Math.max(0,Math.ceil((fineT-Date.now())/1000))+' s';var r=S&&S.durata&&!S.pausa&&!S.fuori?Math.max(0,fineT-Date.now())/S.durata/10:0;$('b').style.width=Math.min(100,r)+'%'},100);
+setInterval(function(){if(S&&S.partenza==='conto'&&!S.anticipo&&$('pulsante'))$('pulsante').textContent=Math.max(1,Math.ceil((S.pausa?S.resta:fineT-Date.now())/1000));if($('tempoTema'))$('tempoTema').textContent=Math.max(0,Math.ceil((fineT-Date.now())/1000))+' s';var r=S&&S.durata&&!S.pausa&&!S.fuori?Math.max(0,fineT-Date.now())/S.durata/10:0;$('b').style.width=Math.min(100,r)+'%'},100);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)aggiorna()});
 aggiorna();
 </script></body></html>
